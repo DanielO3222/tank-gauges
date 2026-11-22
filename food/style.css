@@ -292,3 +292,17 @@ textarea{min-height:72px;padding:10px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ptr{position:fixed;left:50%;top:calc(var(--safe-t) + 6px);width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#2c2c2e;color:var(--steps);display:grid;place-items:center;z-index:80;opacity:0;transform:translateY(-60px);pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.6)}
 .ptr.go svg{animation:spin .8s linear infinite}
+
+/* fd-v1.7 bigger blue date + arrows (44px tap targets) */
+:root{--navblue:#4da3ff}
+.hdrL{gap:2px}
+.dateNav{gap:0}
+.arw{width:44px;height:44px;color:var(--navblue);font-size:0;border-radius:12px}
+.arw svg{filter:drop-shadow(0 0 6px rgba(77,163,255,.35))}
+.arw:disabled{opacity:.22}
+.arw:disabled svg{filter:none}
+.hdrDate{font-size:17px;min-width:76px;color:var(--navblue);padding:0;letter-spacing:0}
+.hdrDate.past{color:var(--carb);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.sendPill{padding:3px 8px} .sendPill b{font-size:12px} .sendPill small{font-size:9.5px}
+.hdrBtns{gap:4px}
+@media (max-width:410px){ .hdr h1{display:none} }
