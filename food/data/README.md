@@ -61,6 +61,7 @@ wins; Pulse's value fills in when his field is empty. Calories and macros come o
   `tools/save_submission.py` writes). The app shows that entry under that photo. Entries without a
   `photoId` (or with an unknown one) are listed as "Other items".
 - `totals` is optional; the app sums `entries` when it's missing. `pulse_update.py` fills it in.
+- Optional daily nutrient fields (for the top nutrient strip): `fiber` (g, target 30g), `addedSugar` (g, <36g), `satFat` (g, <22g), and `sodium` (mg, <2300mg). Pass on individual `entries[]` (auto-summed into `totals`), in `totals`, at day level, or via `pulse_update.py --set fiber=28 addedSugar=14 satFat=16 sodium=1850`.
 - All metric fields are optional; use `null` or leave them out when unknown.
 - Activity fields come from his Apple Fitness **Summary** screenshot: Move ring cal → `activeCal`,
   Exercise ring min → `exerciseMin`, Stand ring hrs → `standHrs`, Steps → `steps`, Step Distance mi → `distanceMi`.

@@ -1,13 +1,14 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v1.8";
+const APP_VERSION = "fd-v1.9";
 const TZ = "America/Denver";
 const K_SET = "fd-settings", K_LOG = "fd-log";
 const $ = s => document.querySelector(s);
 const DEF = { webhookUrl:"", senderKey:"", authHeader:"Authorization", authScheme:"Bearer ", sendMode:"share", shortcutName:"Send to Pulse",
   heightIn:null, startWeight:null, startDate:null, goalWeight:null, syncKey:"", syncRepo:"DanielO3222/fuel-data",
-  cal:[2200,2400], protein:[160,180], fat:[65,80], carbs:[200,260] };
+  cal:[2200,2400], protein:[160,180], fat:[65,80], carbs:[200,260],
+  fiber:30, addedSugar:36, satFat:22, sodium:2300 };
 let S = Object.assign({}, DEF, loadJSON(K_SET) || {});
 if (S.sendMode === "direct" && !S.webhookUrl) S.sendMode = "share";   // v1.0 default -> v1.1 default
 const K_ACT = "fd-act-range";
@@ -98,8 +99,12 @@ function dayLabel(d){ return d === today() ? "today" : fmtD(d, {weekday:"short",
 
 /* ---------- merge phone + Pulse ---------- */
 const FIELDS = ["weight","bmi","bodyFat","muscle","steps","activeCal","exerciseMin","distanceMi","standHrs"];
+const MICROS = ["fiber","addedSugar","satFat","sodium"];
 function sumEntries(es){ const t = {calories:0, protein:0, fat:0, carbs:0}; let any = false;
-  (es||[]).forEach(e => ["calories","protein","fat","carbs"].forEach(k => { if (isNum(e[k])){ t[k] += +e[k]; any = true; } }));
+  (es||[]).forEach(e => {
+    ["calories","protein","fat","carbs"].forEach(k => { if (isNum(e[k])){ t[k] += +e[k]; any = true; } });
+    MICROS.forEach(k => { if (isNum(e[k])){ t[k] = (t[k] || 0) + +e[k]; any = true; } });
+  });
   return any ? t : null; }
 function calcBMI(lb){ return (isNum(lb) && isNum(S.heightIn) && S.heightIn > 0) ? 703 * lb / (S.heightIn * S.heightIn) : null; }
 function merged(date){
@@ -108,7 +113,13 @@ function merged(date){
   FIELDS.forEach(f => { if (isNum(man[f])){ m[f] = +man[f]; src[f] = "you"; } else if (isNum(L[f])){ m[f] = +L[f]; src[f] = "pulse"; } else m[f] = null; });
   if (!isNum(m.bmi) && isNum(m.weight)){ const b = calcBMI(m.weight); if (b){ m.bmi = b; src.bmi = "auto"; } }
   const entries = L.entries || [];
-  const totals = L.totals && Object.values(L.totals).some(isNum) ? L.totals : sumEntries(entries);
+  const summed = sumEntries(entries);
+  const baseTot = L.totals && Object.values(L.totals).some(isNum) ? Object.assign({}, L.totals) : (summed ? Object.assign({}, summed) : null);
+  let totals = baseTot;
+  MICROS.forEach(k => {
+    const v = (L.totals && isNum(L.totals[k])) ? +L.totals[k] : isNum(L[k]) ? +L[k] : (summed && isNum(summed[k]) ? +summed[k] : null);
+    if (v !== null){ totals = totals || {}; totals[k] = v; }
+  });
   const photos = photosOn(date);
   let status = "none";
   if (L.status === "reviewed") status = "reviewed";
@@ -141,6 +152,32 @@ function ring(val, max, color, size, stroke, inner){
       stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" ${f ? "" : 'stroke-opacity="0"'}/></g>${inner || ""}</svg>`;
 }
 function rangeTxt(a){ return a[0] === a[1] ? fmt(a[0]) : fmt(a[0]) + "–" + fmt(a[1]); }
+
+
+const MICRO_SPEC = [
+  ["fiber",      "Fiber",   "g",  "min", "#34d399"],
+  ["addedSugar", "Sugar",   "g",  "max", "#c084fc"],
+  ["satFat",     "Sat fat", "g",  "max", "#fb923c"],
+  ["sodium",     "Sodium",  "mg", "max", "#38bdf8"]
+];
+function microPillsHTML(T){
+  return MICRO_SPEC.map(([k, lbl, unit, mode, col]) => {
+    const v = T && isNum(T[k]) ? +T[k] : null, tg = +S[k];
+    const pct = v === null || !tg ? 0 : Math.min(100, (v / tg) * 100);
+    let cls = "";
+    if (v !== null && tg){
+      if (mode === "min"){ if (v >= tg) cls = " ok"; }
+      else { if (v > tg) cls = " over"; else if (v >= tg * 0.85) cls = " warn"; }
+    }
+    const vTxt = v === null ? "—" : (unit === "mg" ? fmt(Math.round(v)) : fmt(Math.round(v)) + unit);
+    const tTxt = mode === "min" ? `/${tg}${unit}` : `<${unit === "mg" ? (tg >= 1000 ? (tg/1000).toFixed(1).replace(/\.0$/,"") + "k" : tg) : tg + unit}`;
+    return `<div class="mPill${cls}" style="--mc:${col}"><div class="mh"><span class="ml">${lbl}</span><span class="mdot"></span></div><div class="mv">${vTxt}<small>${tTxt}</small></div><div class="mtrack"><i style="width:${pct.toFixed(1)}%"></i></div></div>`;
+  }).join("");
+}
+function renderMicros(){
+  const x = merged(sel());
+  $("#microGrid").innerHTML = microPillsHTML(x.totals);
+}
 
 function renderHero(){
   const sd = sel(); $("#calLbl").textContent = sd === today() ? "Calories today" : "Calories · " + shortD(sd);
@@ -246,7 +283,7 @@ function render(){
   $("#hdrDate").textContent = shortD(sd); $("#hdrDate").classList.toggle("past", !isT);
   $("#hdrDate").setAttribute("aria-label", isT ? "Showing today" : "Showing " + fmtD(sd, {weekday:"long", month:"long", day:"numeric"}) + ". Tap to jump to today");
   $("#hdrNext").disabled = isT;
-  renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
+  renderMicros(); renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
   clearTimeout(prepT); prepT = setTimeout(() => prepShare(sel()), 150);   // share sheet needs files ready at tap time
   paintSync();
   if (curDay) renderDay();
@@ -271,8 +308,10 @@ async function renderDay(){
   const T = x.totals, kc = T && isNum(T.calories) ? +T.calories : null;
   const bar = (lbl, k, col) => { const v = T && isNum(T[k]) ? +T[k] : null, tg = S[k];
     return `<div class="mbar"><span>${lbl}</span><span class="tr"><i style="width:${v === null ? 0 : Math.min(100, v/tg[1]*100)}%;background:${col}"></i></span><span class="vv">${v === null ? "—" : Math.round(v)} / ${rangeTxt(tg)}g</span></div>`; };
+  const hasMicro = T && MICROS.some(k => isNum(T[k]));
   $("#dayTotals").innerHTML = `<div class="totRow"><div><div class="label">Calories</div><div class="bignum">${kc === null ? "—" : fmt(kc)}<small> / ${rangeTxt(S.cal)}</small></div></div></div>
-    <div class="mbars">${bar("Protein","protein","var(--pro)")}${bar("Fat","fat","var(--fat)")}${bar("Carbs","carbs","var(--carb)")}</div>`;
+    <div class="mbars">${bar("Protein","protein","var(--pro)")}${bar("Fat","fat","var(--fat)")}${bar("Carbs","carbs","var(--carb)")}</div>`
+    + (hasMicro ? `<div class="dayMicros">${microPillsHTML(T)}</div>` : "");
   const pn = $("#pulseNote"); pn.hidden = !x.pulseNote; pn.innerHTML = x.pulseNote ? "<b>Pulse:</b> " + esc(x.pulseNote) : "";
   const byPhoto = {}; x.entries.forEach(e => { if (e.photoId) (byPhoto[e.photoId] = byPhoto[e.photoId] || []).push(e); });
   const cards = [];

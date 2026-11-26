@@ -30,6 +30,7 @@ LOG = os.path.abspath(LOG)
 REPO = subprocess.run(["git", "-C", os.path.dirname(LOG), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or os.path.dirname(LOG)
 REL = os.path.relpath(LOG, REPO)
 NUM = ["weight", "bmi", "bodyFat", "muscle", "steps", "activeCal", "exerciseMin", "distanceMi", "standHrs"]
+MICROS = ("fiber", "addedSugar", "satFat", "sodium")
 
 def git(*a, check=True):
     # push auth comes from the box's git config (gh auth git-credential for github.com)
@@ -49,11 +50,18 @@ def num(v):
     v = float(v); return int(v) if v.is_integer() else round(v, 2)
 def totals(es):
     t = {k: 0 for k in ("calories", "protein", "fat", "carbs")}
+    ms = {}
     for e in es:
         for k in t:
             try: t[k] += float(e.get(k) or 0)
             except (TypeError, ValueError): pass
-    return {k: num(v) for k, v in t.items()}
+        for k in MICROS:
+            if e.get(k) is not None and e.get(k) != "":
+                try: ms[k] = ms.get(k, 0) + float(e[k])
+                except (TypeError, ValueError): pass
+    out = {k: num(v) for k, v in t.items()}
+    for k, v in ms.items(): out[k] = num(v)
+    return out
 def set_weight(d, date, lb):
     d["weights"] = [w for w in d["weights"] if w.get("date") != date] + [{"date": date, "lb": num(lb)}]
     d["weights"].sort(key=lambda w: w["date"])
@@ -87,11 +95,20 @@ def main():
             day.setdefault("entries", []).append(parse_json(e)); touched_food = True; day.pop("totals", None)
         for kv in a.set:
             k, _, v = kv.partition("=")
-            if k not in NUM: sys.exit(f"--set: unknown field {k} (use {', '.join(NUM)})")
-            day[k] = None if v == "" else num(v)
+            if k in NUM:
+                day[k] = None if v == "" else num(v)
+            elif k in MICROS:
+                day.setdefault("totals", {})[k] = None if v == "" else num(v)
+                if day["totals"][k] is None: day["totals"].pop(k, None)
+            else:
+                sys.exit(f"--set: unknown field {k} (use {', '.join(NUM + list(MICROS))})")
         if a.note is not None: day["pulseNote"] = a.note
         if a.weight: day["weight"] = num(a.weight[1])
         if day.get("entries") and not day.get("totals"): day["totals"] = totals(day["entries"])
+        elif day.get("entries") and isinstance(day.get("totals"), dict):
+            # If --set set micro totals before/after entries, ensure core macro totals exist too
+            if not any(k in day["totals"] for k in ("calories", "protein", "fat", "carbs")):
+                day["totals"] = {**totals(day["entries"]), **day["totals"]}
         if a.status: day["status"] = a.status
         elif touched_food: day["status"] = "reviewed"
         if day.get("status") == "reviewed": day["reviewedAt"] = now()
