@@ -30,20 +30,7 @@ code{font-size:12px;color:#c9d3df}
 .bignum small{font-size:15px;font-weight:600;color:var(--mut);letter-spacing:0}
 .linkbtn{color:var(--cal);font-weight:600;font-size:14px;padding:6px 2px;min-height:36px}
 
-/* week */
-.weekGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 4px;border-radius:14px;min-height:118px}
-.wd.sel{background:#2c2c2e}
-.wd .bar{position:relative;width:18px;height:62px;border-radius:9px;background:#2c2c2e;overflow:hidden}
-.wd .band{position:absolute;left:0;right:0;background:rgba(163,255,18,.18);border-top:1px solid rgba(163,255,18,.5);border-bottom:1px solid rgba(163,255,18,.5)}
-.wd .fill{position:absolute;left:0;right:0;bottom:0;border-radius:9px;background:var(--cal)}
-.wd .fill.low{background:#4f7f12} .wd .fill.over{background:var(--bad)}
-.wd .dn{font-size:11px;color:var(--mut);font-weight:700}
-.wd .dd{font-size:14px;font-weight:700;width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
-.wd.today .dd{background:var(--text);color:var(--bg)}
-.wd .dot{width:6px;height:6px;border-radius:50%;background:transparent}
 .dot.reviewed{background:var(--cal)} .dot.submitted{background:var(--carb)} .dot.none{background:#48484a} .dot.question{background:var(--pro)}
-.wd .kc{font-size:10px;color:var(--mut);height:12px}
 
 /* hero */
 .hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px}
@@ -177,14 +164,6 @@ textarea{width:100%;background:#000;border:1px solid var(--line);border-radius:1
 .iconbtn{width:40px;height:40px;border-radius:12px}
 #dash .card{padding:9px 12px;margin-bottom:8px;border-radius:16px}
 #dash .cardHead{font-size:13px;margin-bottom:4px}
-/* week */
-.wd{min-height:0;padding:3px 0 2px;gap:2px;border-radius:10px}
-.wd .bar{height:30px;width:14px;border-radius:7px}
-.wd .fill{border-radius:7px}
-.wd .kc{display:none}
-.wd .dn{font-size:10px}
-.wd .dd{width:24px;height:24px;font-size:12px}
-.wd .dot{width:5px;height:5px}
 /* calories */
 .hero{padding:10px 14px!important;gap:10px}
 .hero .bignum{font-size:32px}
@@ -218,7 +197,6 @@ textarea{width:100%;background:#000;border:1px solid var(--line);border-radius:1
 .foodList{gap:6px}
 .food{padding:6px;border-radius:14px}
 .food img,.food .ph{width:46px;height:46px;border-radius:10px}
-.wd .bar{height:40px}
 .macro .t{white-space:nowrap}
 
 /* fd-v1.2 contrast: bold bright numbers, dimmer secondary text */
@@ -267,7 +245,6 @@ textarea{min-height:72px;padding:10px}
 .sendPill b{font-size:13px}
 
 .hdr > div.hdrL{flex-direction:row;justify-content:flex-start;align-items:center}
-.wd.sel{background:#2c2c2e;box-shadow:inset 0 0 0 1.5px var(--carb)}
 #actN{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .actHead .label{white-space:nowrap}
 

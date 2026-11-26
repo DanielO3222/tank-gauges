@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v1.7";
+const APP_VERSION = "fd-v1.8";
 const TZ = "America/Denver";
 const K_SET = "fd-settings", K_LOG = "fd-log";
 const $ = s => document.querySelector(s);
@@ -142,25 +142,6 @@ function ring(val, max, color, size, stroke, inner){
 }
 function rangeTxt(a){ return a[0] === a[1] ? fmt(a[0]) : fmt(a[0]) + "–" + fmt(a[1]); }
 
-function renderWeek(){
-  const t = today(), s = sel(), days = []; for (let i = 6; i >= 0; i--) days.push(addDays(s, -i));
-  const top = S.cal[1] * 1.15; let sum = 0, n = 0;
-  $("#week").innerHTML = days.map(d => {
-    const x = merged(d), kc = x.totals && isNum(x.totals.calories) ? +x.totals.calories : null;
-    if (kc !== null){ sum += kc; n++; }
-    const cls = kc === null ? "" : kc > S.cal[1] ? "over" : kc < S.cal[0] ? "low" : "";
-    const hasAny = x.photos.length || x.notes || kc !== null;
-    return `<button class="wd ${d === t ? "today" : ""} ${d === s && s !== t ? "sel" : ""}" data-day="${d}" aria-label="${fmtD(d,{weekday:"long",month:"short",day:"numeric"})}">
-      <span class="dn">${fmtD(d,{weekday:"narrow"})}</span>
-      <span class="bar"><span class="band" style="bottom:${S.cal[0]/top*100}%;height:${(S.cal[1]-S.cal[0])/top*100}%"></span>
-        ${kc !== null ? `<span class="fill ${cls}" style="height:${Math.min(100, kc/top*100)}%"></span>` : ""}</span>
-      <span class="kc">${kc !== null ? (kc/1000).toFixed(1) + "k" : ""}</span>
-      <span class="dd">${+d.slice(8)}</span>
-      <span class="dot ${hasAny ? x.status : ""}"></span></button>`;
-  }).join("");
-  $("#weekAvg").textContent = n ? "avg " + fmt(sum / n) + " kcal" : "";
-}
-
 function renderHero(){
   const sd = sel(); $("#calLbl").textContent = sd === today() ? "Calories today" : "Calories · " + shortD(sd);
   const x = merged(sd), kc = x.totals && isNum(x.totals.calories) ? +x.totals.calories : null;
@@ -265,7 +246,7 @@ function render(){
   $("#hdrDate").textContent = shortD(sd); $("#hdrDate").classList.toggle("past", !isT);
   $("#hdrDate").setAttribute("aria-label", isT ? "Showing today" : "Showing " + fmtD(sd, {weekday:"long", month:"long", day:"numeric"}) + ". Tap to jump to today");
   $("#hdrNext").disabled = isT;
-  renderWeek(); renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
+  renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
   clearTimeout(prepT); prepT = setTimeout(() => prepShare(sel()), 150);   // share sheet needs files ready at tap time
   paintSync();
   if (curDay) renderDay();
@@ -626,7 +607,6 @@ $("#setRefresh").onclick = async () => { const b = $("#setRefresh"); b.disabled 
 let toastT = null;
 function toast(m){ const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 document.addEventListener("click", e => {
-  const w = e.target.closest("[data-day]"); if (w){ openDay(w.dataset.day); return; }
   if (e.target.closest("[data-open-today]") || e.target.closest("#openToday") || e.target.closest("#calCard") || e.target.closest("#todayList")) openDay(sel());
 });
 

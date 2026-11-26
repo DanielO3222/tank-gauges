@@ -29,7 +29,7 @@ try:
     ctx.add_init_script("if(!localStorage.getItem('fd-settings')) localStorage.setItem('fd-settings', JSON.stringify({syncKey:%s, syncRepo:%s}))" % (json.dumps(TOK), json.dumps(REPO)))
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("dialog", lambda d: d.accept())
-    pg.goto(f"http://127.0.0.1:{PORT}/food/"); pg.wait_for_selector(".wd")
+    pg.goto(f"http://127.0.0.1:{PORT}/food/"); pg.wait_for_selector("#calCard")
     pg.wait_for_function("window.__fuel && window.__fuel.state().logSrc", timeout=20000)
     st = pg.evaluate("window.__fuel.state()"); check(st["logSrc"] == "private", f"app reads Pulse's log.json from the private repo ({st['logSrc']})")
     check(pg.evaluate("startW()") == 231.4 and pg.evaluate("goalW()") == 165, "start/goal come from private log.json (not public code)")
