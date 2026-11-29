@@ -102,3 +102,10 @@ a{color:var(--gold-lt)}
   border-top:0;border-right:0;opacity:.8;pointer-events:none}
 .filigreeBR{position:absolute;right:4px;bottom:4px;width:14px;height:14px;border:2px solid var(--gold-lt);
   border-top:0;border-left:0;opacity:.8;pointer-events:none}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 88px);
+  background:var(--gold);color:#1a1408;font-weight:800;padding:10px 16px;border-radius:14px;
+  z-index:80;max-width:90vw;text-align:center;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#refreshBtn{color:var(--gold);min-width:48px;min-height:48px}
+#refreshBtn.spin svg{animation:ftspin .8s linear infinite}
+@keyframes ftspin{to{transform:rotate(360deg)}}

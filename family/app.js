@@ -3,6 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
+  const APP_VERSION = "ft-v1.2";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -249,6 +250,9 @@
       <header class="hdr">
         <button class="navbtn" id="backBtn" ${back ? "" : "disabled"} aria-label="Back">Back</button>
         <h1>Where You Come From</h1>
+        <button class="iconbtn" id="refreshBtn" aria-label="Refresh the app">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button class="iconbtn" id="homeBtn" aria-label="Home">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 11.5L12 4l8 7.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
         </button>
@@ -266,6 +270,7 @@
       <div class="stage ${mode === "tree" && view.type === "home" ? "tree" : ""}" id="stage"></div>
     `;
     $("backBtn").onclick = () => history.length > 1 ? history.back() : goHome();
+    $("refreshBtn").onclick = () => refreshApp();
     $("homeBtn").onclick = () => { mode = "tree"; go("#tree"); };
     if ($("tabTree")) {
       $("tabTree").onclick = () => { mode = "tree"; go("#tree"); };
@@ -314,7 +319,7 @@
         <h2>Also in the stories</h2>
         ${personRow("merrill")}
       </section>
-      <p class="foot">Living relatives appear by name only. Photos, dates, stories and obituaries are for relatives who have passed. Research compiled 29 November 2026 from public records and family memory. On iPhone: Share → Add to Home Screen. On Android: Chrome menu → Add to Home screen.</p>
+      <p class="foot">Living relatives appear by name only. Photos, dates, stories and obituaries are for relatives who have passed. Research compiled 29 November 2026 from public records and family memory. On iPhone: Share → Add to Home Screen. On Android: Chrome menu → Add to Home screen.<br>App version <span id="appVer">${APP_VERSION}</span></p>
     </div>`;
     stage.querySelectorAll("[data-open]").forEach(b => b.onclick = () => goPerson(b.dataset.open));
     stage.querySelectorAll("[data-story]").forEach(b => b.onclick = () => go("#story/" + b.dataset.story));
@@ -430,8 +435,8 @@
   }
   function zoomRange() {
     const { w, h } = stageSize();
-    const fit = Math.min(w / TREE_BOX.w, h / TREE_BOX.h);
-    return { min: fit * 0.92, max: 3.2, fit };
+    const fitW = w / TREE_BOX.w;
+    return { min: 11 / 16, max: 3.2, fitW };
   }
   function applyCam() {
     if (!treeWorldEl) return;
@@ -486,9 +491,16 @@
     applyCamNow();
   }
   function fitFull() {
+    /* Fit to WIDTH so names stay readable (~11px min). Pan vertically to see the rest. */
     stopInertia();
     setMoving(false);
-    cameraOnBox(TREE_BOX.x, TREE_BOX.y, TREE_BOX.x + TREE_BOX.w, TREE_BOX.y + TREE_BOX.h, 0);
+    const { w, h } = stageSize();
+    const bw = TREE_BOX.w, bh = TREE_BOX.h;
+    cam.s = Math.max(w / bw, 11 / 16);
+    cam.tx = (w - cam.s * bw) / 2;
+    const contentH = cam.s * bh;
+    cam.ty = contentH <= h ? (h - contentH) / 2 : 8;
+    applyCamNow();
   }
   function fitCloser() {
     stopInertia();
@@ -891,7 +903,7 @@
         <button type="button" id="fitCloser" aria-label="Zoom to Daniel and his parents">Closer</button>
         <button type="button" id="fitFull" aria-label="Fit the whole tree">Fit</button>
       </div>
-      <p class="hint">Pinch or drag to climb the tree. Tap Fit to see everyone.</p>
+      <p class="hint">Drag to move, pinch to zoom. Tap Fit for the full width.</p>
     `;
     buildLayout();
     stageEl = stage;
@@ -938,13 +950,56 @@
 
   window.addEventListener("hashchange", render);
 
+  let swReg = null, toastT = null;
+  function toast(m) {
+    let el = document.getElementById("ftToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "ftToast";
+      el.className = "toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = m;
+    el.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+  async function refreshApp() {
+    const btn = $("refreshBtn");
+    if (btn) btn.classList.add("spin");
+    sessionStorage.setItem("ft-refresh", APP_VERSION);
+    try { if (swReg) await swReg.update(); } catch (e) {}
+    try {
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k.startsWith("ft-")).map(k => caches.delete(k)));
+      }
+    } catch (e) {}
+    location.reload();
+  }
+
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(r => {
+      swReg = r;
+      r.update().catch(() => {});
+    }).catch(() => {});
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && swReg) swReg.update().catch(() => {});
+    });
     let hadCtl = !!navigator.serviceWorker.controller, reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadCtl && !reloaded) { reloaded = true; location.reload(); }
+      if (hadCtl && !reloaded) {
+        reloaded = true;
+        if (!sessionStorage.getItem("ft-refresh")) sessionStorage.setItem("ft-refresh", "old");
+        location.reload();
+      }
     });
   }
 
   render();
+  const from = sessionStorage.getItem("ft-refresh");
+  if (from) {
+    sessionStorage.removeItem("ft-refresh");
+    toast(from === APP_VERSION ? "Up to date" : ("Updated to " + APP_VERSION));
+  }
 })();
