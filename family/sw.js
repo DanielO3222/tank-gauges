@@ -1,5 +1,5 @@
 /* Family tree service worker, scope /family/. App shell cache-first. */
-const VERSION = "ft-v1.0";
+const VERSION = "ft-v1.1";
 const SHELL = ["./", "index.html", "style.css", "app.js", "data.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "photos/gordon.jpg", "photos/amy.jpg", "photos/dorothy.jpg", "photos/inez.jpg", "photos/orb.jpg",

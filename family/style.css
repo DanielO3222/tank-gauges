@@ -36,13 +36,18 @@ a{color:var(--gold-lt)}
 
 .stage{flex:1;position:relative;overflow:hidden;background:
   radial-gradient(ellipse at 50% 30%, #1a160e 0%, #0b0a07 62%, #050403 100%)}
-.stage.tree{touch-action:none}
+.stage.tree{touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
 .stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
   background:
     radial-gradient(ellipse at 50% 40%, transparent 42%, rgba(0,0,0,.55) 100%),
     repeating-linear-gradient(0deg, rgba(212,175,55,.03) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(90deg, rgba(80,60,20,.025) 0 1px, transparent 1px 4px)}
-#treeSvg{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block}
+.stage.moving::after{background:radial-gradient(ellipse at 50% 40%, transparent 42%, rgba(0,0,0,.55) 100%)}
+.stage.moving .treeTools button{box-shadow:none}
+.stage.moving #treeWorld .fx{filter:none !important}
+#treeWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;z-index:1}
+#treeSvg{display:block;position:static;width:auto;height:auto}
 
 .list{flex:1;overflow-y:auto;padding:12px 14px calc(var(--safe-b) + 28px);-webkit-overflow-scrolling:touch}
 .lead{font-family:var(--serif);color:var(--gold-lt);font-size:15px;margin:4px 0 14px;line-height:1.45}

@@ -3,34 +3,19 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const PW = 176, PH = 102, GAP = 14;
+  const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
+  const FONT_SIZE = 16;
+  const COUPLE_GAP = 44;
+  const UNIT_GAP = 80;
+  const MIN_GAP = 48;
+  const SIDE_GAP = 280;
+  const PAD = 140;
+  const GLOW = 4;
+  const MAX_TEXT = 168;
 
-  const LAYOUT = {
-    earlier:     { x: 470,  y: 70,  w: 280 },
-    samuel:      { x: 379,  y: 200 },
-    martha:      { x: 561,  y: 200 },
-    jamesy:      { x: 379,  y: 330 },
-    bethena:     { x: 561,  y: 330 },
-    wmsledford:  { x: 379,  y: 460 },
-    sarahboyd:   { x: 561,  y: 460 },
-    fletcher:    { x: 809,  y: 460 },
-    lilian:      { x: 991,  y: 460 },
-    carl:        { x: 1249, y: 460 },
-    edith:       { x: 1431, y: 460 },
-    orbra:       { x: 609,  y: 600 },
-    dorothy:     { x: 791,  y: 600 },
-    williamy:    { x: 1109, y: 600 },
-    inez:        { x: 1291, y: 600 },
-    leonard:     { x: 359,  y: 760 },
-    pgmother:    { x: 541,  y: 760 },
-    gordon:      { x: 859,  y: 760 },
-    amy:         { x: 1041, y: 760 },
-    dennis:      { x: 609,  y: 1120 },
-    dianna:      { x: 791,  y: 1120 },
-    daniel:      { x: 609,  y: 1260 },
-    anna:        { x: 791,  y: 1260 },
-    merrill:     { x: 250,  y: 600 }
-  };
+  let LAYOUT = {};
+  let METRICS = {};
+  let TREE_BOX = { x: 0, y: 0, w: 1, h: 1 };
 
   const COUPLES = [
     ["daniel", "anna"],
@@ -65,7 +50,7 @@
 
   let mode = "tree"; /* tree | list */
   let view = { type: "home" }; /* home | person | story | search */
-  let cam = { x: 0, y: 0, s: 1 };
+  let cam = { tx: 0, ty: 0, s: 1 };
   let treeBuilt = false;
   let world, svgEl;
   let searchQ = "";
@@ -78,22 +63,166 @@
       .map(w => w[0]).join("").slice(0, 2).toUpperCase();
   }
 
-  function nameLines(p) {
+  const _mctx = document.createElement("canvas").getContext("2d");
+  function textWidth(s, weight) {
+    _mctx.font = `${weight || 700} ${FONT_SIZE}px ${FONT}`;
+    return _mctx.measureText(s).width;
+  }
+  function wrapLine(s, weight, maxW) {
+    if (textWidth(s, weight) <= maxW) return [s];
+    const words = s.split(/\s+/);
+    const lines = [];
+    let cur = "";
+    words.forEach(w => {
+      const trial = cur ? cur + " " + w : w;
+      if (cur && textWidth(trial, weight) > maxW) { lines.push(cur); cur = w; }
+      else cur = trial;
+    });
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [s];
+  }
+  function computeLines(p) {
     const m = p.name.match(/^(.*?)\s*(\([^)]+\))\s*$/);
-    const lines = m ? [m[1], m[2]] : [p.name];
+    const parts = m ? [m[1], m[2]] : [p.name];
     if (!p.living && !m && p.maidenNote) {
-      lines.push(p.maidenNote.replace(/^Maiden name /i, ""));
+      parts.push(p.maidenNote.replace(/^Maiden name /i, ""));
     }
     const out = [];
-    for (const line of lines) {
-      if (line.length <= 19) out.push(line);
-      else {
-        const sp = line.lastIndexOf(" ", 19);
-        if (sp > 6) { out.push(line.slice(0, sp)); out.push(line.slice(sp + 1)); }
-        else out.push(line);
+    parts.forEach((part, i) => {
+      wrapLine(part, i === 0 ? 700 : 600, MAX_TEXT).forEach(ln => out.push(ln));
+    });
+    return out.slice(0, 4);
+  }
+  function nameLines(p) {
+    return (METRICS[p.id] && METRICS[p.id].lines) || computeLines(p);
+  }
+  function measureAll() {
+    METRICS = {};
+    Object.values(P).forEach(p => {
+      const lines = computeLines(p);
+      const tw = Math.max(...lines.map((ln, i) => textWidth(ln, i === 0 ? 700 : 600)));
+      const w = Math.ceil(Math.max(168, tw + 40));
+      const h = Math.ceil(50 + lines.length * 18 + 14);
+      METRICS[p.id] = { w, h, lines };
+    });
+  }
+  function placePerson(id, cx, cy) {
+    const m = METRICS[id];
+    LAYOUT[id] = { x: cx, y: cy, w: m.w, h: m.h };
+  }
+  function coupleSpan(a, b) { return METRICS[a].w + COUPLE_GAP + METRICS[b].w; }
+  function placeCouple(a, b, midX, cy, gap) {
+    gap = gap == null ? COUPLE_GAP : gap;
+    const span = METRICS[a].w + gap + METRICS[b].w;
+    const left = midX - span / 2;
+    placePerson(a, left + METRICS[a].w / 2, cy);
+    placePerson(b, left + METRICS[a].w + gap + METRICS[b].w / 2, cy);
+    return { left, right: left + span, mid: midX };
+  }
+  function boxOf(id) {
+    const L = LAYOUT[id];
+    return { id, x: L.x - L.w / 2 - GLOW, y: L.y - L.h / 2 - GLOW, w: L.w + 2 * GLOW, h: L.h + 2 * GLOW };
+  }
+  function resolveOverlaps() {
+    const ids = Object.keys(LAYOUT);
+    let moved = true, guard = 0;
+    while (moved && guard++ < 100) {
+      moved = false;
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const A = boxOf(ids[i]), B = boxOf(ids[j]);
+          const ox = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
+          const oy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+          if (ox > -MIN_GAP && oy > -MIN_GAP) {
+            const need = MIN_GAP - Math.min(0, Math.min(ox, oy) < 0 ? Math.min(ox, oy) : 0);
+            /* If they actually collide or sit closer than MIN_GAP in both axes, push the right-hand plaque. */
+            const shift = ox + MIN_GAP;
+            if (shift > 0.5 && oy > -MIN_GAP) {
+              const rightId = (A.x + A.w / 2) <= (B.x + B.w / 2) ? ids[j] : ids[i];
+              LAYOUT[rightId].x += shift;
+              moved = true;
+            }
+          }
+        }
       }
     }
-    return out.slice(0, 3);
+  }
+  function buildLayout() {
+    measureAll();
+    LAYOUT = {};
+    const maxH = Math.max(...Object.values(METRICS).map(m => m.h));
+    const ROW = maxH + 110;
+    let y = PAD + maxH / 2;
+    const yEarlier = y; y += ROW;
+    const ySam = y; y += ROW;
+    const yJames = y; y += ROW;
+    const y2g = y; y += ROW;
+    const yGreat = y; y += ROW;
+    const yGrand = y; y += ROW + 50;
+    const yPar = y + 70;
+    const yDan = yPar + ROW;
+
+    const olsonW = coupleSpan("leonard", "pgmother");
+    const olsonLeft = PAD;
+    const maternalLeft = olsonLeft + olsonW + SIDE_GAP;
+
+    /* Maternal great-grandparents, left to right: Orbra+Dorothy, Merrill, William+Inez */
+    const odW = coupleSpan("orbra", "dorothy");
+    const wiW = coupleSpan("williamy", "inez");
+    const merW = METRICS.merrill.w;
+    const greatW = odW + UNIT_GAP + merW + UNIT_GAP + wiW;
+    const greatLeft = maternalLeft;
+    placeCouple("orbra", "dorothy", greatLeft + odW / 2, yGreat);
+    placePerson("merrill", greatLeft + odW + UNIT_GAP + merW / 2, yGreat);
+    placeCouple("williamy", "inez", greatLeft + odW + UNIT_GAP + merW + UNIT_GAP + wiW / 2, yGreat);
+
+    /* 2nd greats sit above their children, then get pushed apart if needed */
+    placeCouple("wmsledford", "sarahboyd", LAYOUT.orbra.x, y2g);
+    placeCouple("fletcher", "lilian", LAYOUT.dorothy.x, y2g);
+    placeCouple("carl", "edith", LAYOUT.inez.x, y2g);
+
+    /* Earlier Ledfords above William S. / Sarah */
+    const ledMid = (LAYOUT.wmsledford.x + LAYOUT.sarahboyd.x) / 2;
+    placeCouple("jamesy", "bethena", ledMid, yJames);
+    placeCouple("samuel", "martha", ledMid, ySam);
+    placePerson("earlier", ledMid, yEarlier);
+
+    /* Maternal grandparents centered under their two parent couples */
+    const matMid = ( (LAYOUT.orbra.x + LAYOUT.dorothy.x) / 2 + (LAYOUT.williamy.x + LAYOUT.inez.x) / 2 ) / 2;
+    placeCouple("gordon", "amy", matMid, yGrand);
+
+    /* Olson grandparents: own region on the left, clear of the maternal tree */
+    placeCouple("leonard", "pgmother", olsonLeft + olsonW / 2, yGrand);
+
+    /* Trunk: Daniel and his parents, close together, under the corridor between the two sides */
+    const olsonRight = LAYOUT.pgmother.x + LAYOUT.pgmother.w / 2;
+    const matLeft = LAYOUT.gordon.x - LAYOUT.gordon.w / 2;
+    const trunkMid = (olsonRight + matLeft) / 2;
+    placeCouple("dennis", "dianna", trunkMid, yPar, 24);
+    placeCouple("daniel", "anna", trunkMid, yDan, 24);
+
+    resolveOverlaps();
+
+    /* If overlap-resolution nudged anyone, keep the Olson side left of a clear gap. */
+    const olsonIds = ["leonard", "pgmother"];
+    const matIds = Object.keys(LAYOUT).filter(id => !olsonIds.includes(id) && !["daniel", "anna", "dennis", "dianna"].includes(id));
+    const olsonR = Math.max(...olsonIds.map(id => boxOf(id).x + boxOf(id).w));
+    const matL = Math.min(...matIds.map(id => boxOf(id).x));
+    if (matL - olsonR < SIDE_GAP) {
+      const push = SIDE_GAP - (matL - olsonR);
+      matIds.forEach(id => { LAYOUT[id].x += push; });
+    }
+
+    /* Bounds from plaques, plus room below the trunk for roots. */
+    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+    Object.keys(LAYOUT).forEach(id => {
+      const b = boxOf(id);
+      minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+      maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
+    });
+    maxY += 160; /* roots */
+    minX -= PAD; minY -= PAD; maxX += PAD; maxY += PAD;
+    TREE_BOX = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   }
 
   function searchHay(p) {
@@ -289,41 +418,89 @@
   }
 
   function plaqueBox(id) {
-    const L = LAYOUT[id], p = P[id];
-    const w = (L && L.w) || PW;
-    return { x: L.x - w / 2, y: L.y - PH / 2, w, h: PH, cx: L.x, cy: L.y, p };
+    const L = LAYOUT[id];
+    return { x: L.x - L.w / 2, y: L.y - L.h / 2, w: L.w, h: L.h, cx: L.x, cy: L.y };
   }
 
+  let treeWorldEl = null, stageEl = null, camRaf = 0, inertiaRaf = 0;
+  let vel = { x: 0, y: 0 }, gesturing = false;
+
+  function stageSize() {
+    return { w: stageEl.clientWidth, h: stageEl.clientHeight };
+  }
+  function zoomRange() {
+    const { w, h } = stageSize();
+    const fit = Math.min(w / TREE_BOX.w, h / TREE_BOX.h);
+    return { min: fit * 0.92, max: 3.2, fit };
+  }
   function applyCam() {
-    if (!world) return;
-    world.setAttribute("transform", `translate(${cam.x} ${cam.y}) scale(${cam.s})`);
+    if (!treeWorldEl) return;
+    if (camRaf) return;
+    camRaf = requestAnimationFrame(() => {
+      camRaf = 0;
+      treeWorldEl.style.transform = `translate3d(${cam.tx}px, ${cam.ty}px, 0) scale(${cam.s})`;
+    });
   }
-
-  function fitIds(ids, pad) {
-    pad = pad == null ? 28 : pad;
+  function applyCamNow() {
+    if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; }
+    if (treeWorldEl) treeWorldEl.style.transform = `translate3d(${cam.tx}px, ${cam.ty}px, 0) scale(${cam.s})`;
+  }
+  function setMoving(on) {
+    gesturing = on;
+    if (stageEl) stageEl.classList.toggle("moving", on);
+  }
+  function stopInertia() {
+    if (inertiaRaf) { cancelAnimationFrame(inertiaRaf); inertiaRaf = 0; }
+    vel.x = vel.y = 0;
+  }
+  function screenToWorld(sx, sy) {
+    return { x: TREE_BOX.x + (sx - cam.tx) / cam.s, y: TREE_BOX.y + (sy - cam.ty) / cam.s };
+  }
+  function clampCam() {
+    const { min, max } = zoomRange();
+    cam.s = Math.max(min, Math.min(max, cam.s));
+    const { w, h } = stageSize();
+    const sl = TREE_BOX.x - cam.tx / cam.s;
+    const st = TREE_BOX.y - cam.ty / cam.s;
+    const visW = w / cam.s, visH = h / cam.s;
+    const marginX = Math.min(TREE_BOX.w, visW) * 0.2;
+    const marginY = Math.min(TREE_BOX.h, visH) * 0.2;
+    let nl = sl, nt = st;
+    const maxL = TREE_BOX.x + TREE_BOX.w - marginX;
+    const minL = TREE_BOX.x + marginX - visW;
+    const maxT = TREE_BOX.y + TREE_BOX.h - marginY;
+    const minT = TREE_BOX.y + marginY - visH;
+    if (nl > maxL) nl = maxL;
+    if (nl < minL) nl = minL;
+    if (nt > maxT) nt = maxT;
+    if (nt < minT) nt = minT;
+    cam.tx = (TREE_BOX.x - nl) * cam.s;
+    cam.ty = (TREE_BOX.y - nt) * cam.s;
+  }
+  function cameraOnBox(minX, minY, maxX, maxY, pad) {
+    const x = minX - pad, y = minY - pad, bw = maxX - minX + pad * 2, bh = maxY - minY + pad * 2;
+    const { w, h } = stageSize();
+    cam.s = Math.min(w / bw, h / bh);
+    cam.tx = (w - cam.s * bw) / 2 - cam.s * (x - TREE_BOX.x);
+    cam.ty = (h - cam.s * bh) / 2 - cam.s * (y - TREE_BOX.y);
+    applyCamNow();
+  }
+  function fitFull() {
+    stopInertia();
+    setMoving(false);
+    cameraOnBox(TREE_BOX.x, TREE_BOX.y, TREE_BOX.x + TREE_BOX.w, TREE_BOX.y + TREE_BOX.h, 0);
+  }
+  function fitCloser() {
+    stopInertia();
+    setMoving(false);
     let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    ids.forEach(id => {
+    CLOSER.forEach(id => {
       const b = plaqueBox(id);
       minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
       maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
     });
-    const vw = svgEl.clientWidth, vh = svgEl.clientHeight;
-    const bw = maxX - minX + pad * 2, bh = maxY - minY + pad * 2;
-    let s = Math.min(vw / bw, vh / bh);
-    /* Keep default/closer text at least 15px (plaques are drawn at 16px). */
-    if (ids === CLOSER || ids.every(id => CLOSER.includes(id))) s = Math.max(s, 15 / 16);
-    s = Math.max(0.18, Math.min(2.6, s));
-    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    cam.s = s;
-    cam.x = vw / 2 - s * cx;
-    cam.y = vh / 2 - s * cy;
-    /* Prefer a little extra room below the trunk on closer fit. */
-    if (ids === CLOSER) cam.y -= 12;
-    applyCam();
+    cameraOnBox(minX, minY, maxX, maxY, 6);
   }
-
-  function fitCloser() { fitIds(CLOSER, 36); }
-  function fitFull() { fitIds(Object.keys(LAYOUT), 80); }
 
   /* ---------- tree art ---------- */
   function buildDefs() {
@@ -375,54 +552,59 @@
 
   function drawArt(root) {
     const art = se("g", { id: "art", "pointer-events": "none" });
-    /* ground / roots */
+    const midX = (a, b) => (LAYOUT[a].x + LAYOUT[b].x) / 2;
+    const cx = midX("daniel", "anna");
+    const cyDan = LAYOUT.daniel.y;
+    const hDan = LAYOUT.daniel.h;
+    const base = cyDan + hDan / 2 + 24;
+    const rootY = base + 90;
+    /* roots */
     art.appendChild(se("path", {
-      d: "M700 1420 C640 1445 560 1470 480 1488 C560 1478 650 1470 700 1460 C750 1470 840 1478 920 1488 C840 1470 760 1445 700 1420 Z",
+      d: `M${cx} ${rootY - 20} C${cx - 60} ${rootY + 5} ${cx - 140} ${rootY + 30} ${cx - 220} ${rootY + 48} C${cx - 140} ${rootY + 38} ${cx - 50} ${rootY + 30} ${cx} ${rootY + 20} C${cx + 50} ${rootY + 30} ${cx + 140} ${rootY + 38} ${cx + 220} ${rootY + 48} C${cx + 140} ${rootY + 30} ${cx + 60} ${rootY + 5} ${cx} ${rootY - 20} Z`,
       fill: "#3a2e10", opacity: ".55"
     }));
     art.appendChild(se("path", {
-      d: "M700 1328 C690 1360 680 1390 700 1428 C720 1390 710 1360 700 1328 Z M700 1410 C640 1435 560 1465 430 1495 M700 1410 C760 1435 840 1465 970 1495 M700 1404 C600 1420 520 1430 400 1438 M700 1404 C800 1420 880 1430 1000 1438",
+      d: `M${cx} ${base} C${cx - 10} ${base + 30} ${cx - 20} ${base + 60} ${cx} ${rootY} C${cx + 20} ${base + 60} ${cx + 10} ${base + 30} ${cx} ${base} M${cx} ${rootY - 10} C${cx - 60} ${rootY + 15} ${cx - 140} ${rootY + 45} ${cx - 270} ${rootY + 75} M${cx} ${rootY - 10} C${cx + 60} ${rootY + 15} ${cx + 140} ${rootY + 45} ${cx + 270} ${rootY + 75}`,
       fill: "none", stroke: "url(#goldV)", "stroke-width": "8", "stroke-linecap": "round", opacity: ".85"
     }));
-    /* trunk — rises through Daniel toward the parents, then a long rise to the branches */
+    /* trunk through Daniel toward the parents */
+    const parX = midX("dennis", "dianna");
+    const parY = LAYOUT.dennis.y + LAYOUT.dennis.h / 2;
+    const splitY = (parY + (cyDan - hDan / 2)) / 2;
     art.appendChild(se("path", {
-      d: "M674 1338 C668 1260 678 1180 696 1140 C700 1180 708 1260 726 1338 C718 1360 682 1360 674 1338 Z",
-      fill: "url(#goldV)", filter: "url(#glow)", opacity: ".95"
+      d: `M${cx - 16} ${base} C${cx - 20} ${cyDan} ${cx - 8} ${splitY} ${cx - 4} ${parY + 10} C${cx} ${parY + 20} ${cx} ${parY + 20} ${cx + 4} ${parY + 10} C${cx + 8} ${splitY} ${cx + 20} ${cyDan} ${cx + 16} ${base} Z`,
+      fill: "url(#goldV)", filter: "url(#glow)", class: "fx", opacity: ".95"
     }));
-    art.appendChild(se("path", {
-      d: "M698 1140 C698 1040 698 940 698 820",
-      fill: "none", stroke: "url(#goldV)", "stroke-width": "10", "stroke-linecap": "round", opacity: ".88"
-    }));
-    /* main limbs toward grandparents and then outward */
+    /* main limbs toward the two family regions */
+    const olson = { x: midX("leonard", "pgmother"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
+    const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
+    const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
+    const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };
+    const fl = { x: midX("fletcher", "lilian"), y: LAYOUT.fletcher.y + LAYOUT.fletcher.h / 2 };
+    const ws = { x: midX("wmsledford", "sarahboyd"), y: LAYOUT.wmsledford.y + LAYOUT.wmsledford.h / 2 };
+    const ce = { x: midX("carl", "edith"), y: LAYOUT.carl.y + LAYOUT.carl.h / 2 };
+    const jb = { x: midX("jamesy", "bethena"), y: LAYOUT.jamesy.y + LAYOUT.jamesy.h / 2 };
+    const sm = { x: midX("samuel", "martha"), y: LAYOUT.samuel.y + LAYOUT.samuel.h / 2 };
+    const early = { x: LAYOUT.earlier.x, y: LAYOUT.earlier.y + LAYOUT.earlier.h / 2 };
     const limbs = [
-      "M698 1140 C640 1130 609 1130 609 1070",
-      "M698 1140 C760 1130 791 1130 791 1070",
-      "M698 820 C560 800 450 790 450 708",
-      "M698 820 C840 800 950 790 950 708",
-      "M950 708 C860 680 790 650 700 548",
-      "M950 708 C1100 680 1200 650 1200 548",
-      "M700 548 C620 520 520 490 470 408",
-      "M700 548 C780 520 860 490 900 408",
-      "M1200 548 C1280 520 1340 500 1340 408",
-      "M470 408 C470 360 470 300 470 148",
-      "M470 148 C470 110 470 90 470 70"
+      [`M${cx} ${parY} C${cx} ${parY - 20} ${LAYOUT.dennis.x} ${parY - 20} ${LAYOUT.dennis.x} ${LAYOUT.dennis.y + LAYOUT.dennis.h / 2}`, 7],
+      [`M${cx} ${parY} C${cx} ${parY - 20} ${LAYOUT.dianna.x} ${parY - 20} ${LAYOUT.dianna.x} ${LAYOUT.dianna.y + LAYOUT.dianna.h / 2}`, 7],
+      [`M${LAYOUT.dennis.x} ${LAYOUT.dennis.y - LAYOUT.dennis.h / 2} C${LAYOUT.dennis.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${olson.y}`, 6],
+      [`M${LAYOUT.dianna.x} ${LAYOUT.dianna.y - LAYOUT.dianna.h / 2} C${LAYOUT.dianna.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${mat.y}`, 6],
+      [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + od.y) / 2} ${od.x} ${(mat.y + od.y) / 2} ${od.x} ${od.y}`, 5],
+      [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + wi.y) / 2} ${wi.x} ${(mat.y + wi.y) / 2} ${wi.x} ${wi.y}`, 5],
+      [`M${od.x} ${od.y - 20} C${od.x} ${(od.y + fl.y) / 2} ${fl.x} ${(od.y + fl.y) / 2} ${fl.x} ${fl.y}`, 4],
+      [`M${od.x} ${od.y - 20} C${od.x} ${(od.y + ws.y) / 2} ${ws.x} ${(od.y + ws.y) / 2} ${ws.x} ${ws.y}`, 4],
+      [`M${wi.x} ${wi.y - 20} C${wi.x} ${(wi.y + ce.y) / 2} ${ce.x} ${(wi.y + ce.y) / 2} ${ce.x} ${ce.y}`, 4],
+      [`M${ws.x} ${ws.y - 20} C${ws.x} ${(ws.y + jb.y) / 2} ${jb.x} ${(ws.y + jb.y) / 2} ${jb.x} ${jb.y}`, 3.5],
+      [`M${jb.x} ${jb.y - 20} C${jb.x} ${(jb.y + sm.y) / 2} ${sm.x} ${(jb.y + sm.y) / 2} ${sm.x} ${sm.y}`, 3.5],
+      [`M${sm.x} ${sm.y - 20} C${sm.x} ${(sm.y + early.y) / 2} ${early.x} ${(sm.y + early.y) / 2} ${early.x} ${early.y}`, 3]
     ];
-    limbs.forEach((d, i) => {
-      art.appendChild(se("path", {
-        d, fill: "none", stroke: "url(#goldV)",
-        "stroke-width": String(Math.max(3.5, 9 - i * 0.6)),
-        "stroke-linecap": "round", opacity: ".8"
-      }));
+    limbs.forEach(([d, w]) => {
+      art.appendChild(se("path", { d, fill: "none", stroke: "url(#goldV)", "stroke-width": String(w), "stroke-linecap": "round", opacity: ".8" }));
     });
-    /* leaf clusters along the upper crown */
-    [[470, 90], [400, 180], [540, 180], [379, 300], [561, 300],
-     [379, 430], [561, 430], [809, 430], [991, 430], [1249, 430], [1431, 430],
-     [300, 560], [609, 560], [791, 560], [1109, 560], [1291, 560], [200, 700],
-     [359, 700], [541, 700], [859, 700], [1041, 700], [1180, 640],
-     [250, 520], [700, 200], [900, 240], [1300, 380], [1500, 500],
-     [640, 980], [760, 980], [700, 900], [620, 1050], [780, 1050],
-     [359, 720], [541, 720], [859, 720], [1041, 720]
-    ].forEach(([x, y], i) => art.appendChild(cluster(x, y, 7 + (i % 4), 28 + (i % 3) * 6)));
+    const leafPts = Object.keys(LAYOUT).map(id => [LAYOUT[id].x, LAYOUT[id].y - LAYOUT[id].h / 2 - 28]);
+    leafPts.forEach(([x, y], i) => art.appendChild(cluster(x, y, 6 + (i % 4), 26 + (i % 3) * 5)));
     root.appendChild(art);
   }
 
@@ -473,8 +655,11 @@
     });
     /* unsettled link from Merrill to Dorothy */
     const M = plaqueBox("merrill"), D = plaqueBox("dorothy");
+    const mLeft = M.cx > D.cx;
+    const x1 = mLeft ? M.x : M.x + M.w;
+    const x2 = mLeft ? D.x + D.w : D.x;
     g.appendChild(se("path", {
-      d: `M${M.x + M.w} ${M.cy} C${M.x + M.w + 40} ${M.cy} ${D.x - 40} ${D.cy} ${D.x} ${D.cy}`,
+      d: `M${x1} ${M.cy} C${x1 + (x2-x1)/3} ${M.cy} ${x1 + 2*(x2-x1)/3} ${D.cy} ${x2} ${D.cy}`,
       stroke: "#8a6d1f", "stroke-width": "1.8", "stroke-dasharray": "3 6", opacity: ".8"
     }));
     root.appendChild(g);
@@ -505,7 +690,7 @@
       });
       grp.appendChild(se("rect", {
         x: -4, y: -4, width: b.w + 8, height: b.h + 8, rx: 10,
-        fill: "#d4af37", opacity: ".18", filter: "url(#glow)"
+        fill: "#d4af37", opacity: ".18", filter: "url(#glow)", class: "fx"
       }));
       grp.appendChild(se("rect", {
         x: 0, y: 0, width: b.w, height: b.h, rx: 8,
@@ -567,14 +752,15 @@
     root.appendChild(g);
   }
 
-  /* ---------- pan / zoom ---------- */
+  /* ---------- pan / zoom (CSS transform, rAF, no SVG layout during a gesture) ---------- */
   const pointers = new Map();
   let moved = 0, startCam = null, startMid = null, startDist = null;
+  let lastPan = null, lastPanT = 0;
 
   function dragged() { return moved > 8; }
 
   function pt(e) {
-    const r = svgEl.getBoundingClientRect();
+    const r = stageEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   function midDist() {
@@ -583,57 +769,116 @@
     const a = arr[0], b = arr[1];
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.hypot(a.x - b.x, a.y - b.y) };
   }
-  function zoomAt(sx, sy, newS) {
-    newS = Math.max(0.18, Math.min(2.6, newS));
-    const wx = (sx - cam.x) / cam.s, wy = (sy - cam.y) / cam.s;
-    cam.s = newS;
-    cam.x = sx - newS * wx;
-    cam.y = sy - newS * wy;
+  function zoomAt(sx, sy, factor) {
+    const wpt = screenToWorld(sx, sy);
+    const { min, max } = zoomRange();
+    const ns = Math.max(min, Math.min(max, cam.s * factor));
+    cam.s = ns;
+    cam.tx = sx - ns * (wpt.x - TREE_BOX.x);
+    cam.ty = sy - ns * (wpt.y - TREE_BOX.y);
+    clampCam();
     applyCam();
+  }
+  function coast(now) {
+    inertiaRaf = 0;
+    const dt = Math.min(32, now - lastPanT);
+    lastPanT = now;
+    cam.tx += vel.x * dt;
+    cam.ty += vel.y * dt;
+    const friction = Math.pow(0.92, dt / 16);
+    vel.x *= friction;
+    vel.y *= friction;
+    clampCam();
+    applyCam();
+    if (Math.hypot(vel.x, vel.y) > 0.02) {
+      inertiaRaf = requestAnimationFrame(coast);
+    } else {
+      setMoving(false);
+    }
   }
 
   function bindZoom() {
-    svgEl.addEventListener("pointerdown", e => {
+    stageEl.addEventListener("pointerdown", e => {
       if (e.button && e.button !== 0) return;
-      svgEl.setPointerCapture(e.pointerId);
+      if (e.target.closest && e.target.closest(".treeTools")) return;
+      stopInertia();
+      stageEl.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, pt(e));
       moved = 0;
       startCam = { ...cam };
+      lastPan = pt(e);
+      lastPanT = performance.now();
+      vel.x = vel.y = 0;
       const md = midDist();
-      if (md) { startMid = md.mid; startDist = md.dist; }
+      if (md) { startMid = md.mid; startDist = md.dist; setMoving(true); }
       else { startMid = pt(e); startDist = null; }
     });
-    svgEl.addEventListener("pointermove", e => {
+    stageEl.addEventListener("pointermove", e => {
       if (!pointers.has(e.pointerId)) return;
       const p = pt(e);
       const prev = pointers.get(e.pointerId);
       moved += Math.hypot(p.x - prev.x, p.y - prev.y);
       pointers.set(e.pointerId, p);
-      if (pointers.size === 2 && startDist) {
+      if (moved > 8 && !gesturing) setMoving(true);
+      if (pointers.size === 2) {
         const md = midDist();
         if (!md) return;
-        const ns = startCam.s * (md.dist / startDist);
-        zoomAt(md.mid.x, md.mid.y, ns);
-        /* also pan mid */
-        cam.x += md.mid.x - startMid.x;
-        cam.y += md.mid.y - startMid.y;
-        startMid = md.mid;
+        if (!startDist) { startDist = md.dist; startMid = md.mid; startCam = { ...cam }; return; }
+        const { min, max } = zoomRange();
+        const ns = Math.max(min, Math.min(max, startCam.s * (md.dist / startDist)));
+        const wpt = {
+          x: TREE_BOX.x + (startMid.x - startCam.tx) / startCam.s,
+          y: TREE_BOX.y + (startMid.y - startCam.ty) / startCam.s
+        };
+        cam.s = ns;
+        cam.tx = md.mid.x - ns * (wpt.x - TREE_BOX.x);
+        cam.ty = md.mid.y - ns * (wpt.y - TREE_BOX.y);
+        clampCam();
         applyCam();
-      } else if (pointers.size === 1) {
+      } else if (pointers.size === 1 && startMid) {
         const q = pt(e);
-        cam.x = startCam.x + (q.x - startMid.x);
-        cam.y = startCam.y + (q.y - startMid.y);
+        const now = performance.now();
+        cam.tx = startCam.tx + (q.x - startMid.x);
+        cam.ty = startCam.ty + (q.y - startMid.y);
+        const dt = now - lastPanT;
+        if (dt > 0 && lastPan) {
+          vel.x = (q.x - lastPan.x) / dt;
+          vel.y = (q.y - lastPan.y) / dt;
+        }
+        lastPan = q;
+        lastPanT = now;
         applyCam();
       }
     });
-    const up = e => { pointers.delete(e.pointerId); startDist = null; };
-    svgEl.addEventListener("pointerup", up);
-    svgEl.addEventListener("pointercancel", up);
-    svgEl.addEventListener("wheel", e => {
+    const up = e => {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 1) {
+        const remaining = [...pointers.values()][0];
+        startCam = { ...cam };
+        startMid = remaining;
+        startDist = null;
+        lastPan = remaining;
+        lastPanT = performance.now();
+        vel.x = vel.y = 0;
+        return;
+      }
+      startDist = null;
+      if (pointers.size === 0) {
+        if (moved > 8 && Math.hypot(vel.x, vel.y) > 0.15) {
+          lastPanT = performance.now();
+          inertiaRaf = requestAnimationFrame(coast);
+        } else {
+          setMoving(false);
+        }
+      }
+    };
+    stageEl.addEventListener("pointerup", up);
+    stageEl.addEventListener("pointercancel", up);
+    stageEl.addEventListener("wheel", e => {
       e.preventDefault();
+      stopInertia();
       const p = pt(e);
-      const factor = e.deltaY > 0 ? 0.92 : 1.08;
-      zoomAt(p.x, p.y, cam.s * factor);
+      zoomAt(p.x, p.y, e.deltaY > 0 ? 0.92 : 1.08);
     }, { passive: false });
   }
 
@@ -641,14 +886,25 @@
     const stage = $("stage");
     stage.classList.add("tree");
     stage.innerHTML = `
-      <svg id="treeSvg" xmlns="${NS}" aria-label="Family tree"></svg>
+      <div id="treeWorld"></div>
       <div class="treeTools">
-        <button type="button" id="fitCloser" aria-label="Fit closer generations">Fit</button>
-        <button type="button" id="fitFull" aria-label="Show full tree">Full</button>
+        <button type="button" id="fitCloser" aria-label="Zoom to Daniel and his parents">Closer</button>
+        <button type="button" id="fitFull" aria-label="Fit the whole tree">Fit</button>
       </div>
-      <p class="hint">Pinch or drag to climb the tree. Daniel is at the trunk.</p>
+      <p class="hint">Pinch or drag to climb the tree. Tap Fit to see everyone.</p>
     `;
-    svgEl = $("treeSvg");
+    buildLayout();
+    stageEl = stage;
+    treeWorldEl = $("treeWorld");
+    svgEl = se("svg", {
+      id: "treeSvg",
+      xmlns: NS,
+      viewBox: `${TREE_BOX.x} ${TREE_BOX.y} ${TREE_BOX.w} ${TREE_BOX.h}`,
+      width: String(TREE_BOX.w),
+      height: String(TREE_BOX.h),
+      "aria-label": "Family tree"
+    });
+    treeWorldEl.appendChild(svgEl);
     svgEl.appendChild(buildDefs());
     world = se("g", { id: "world" });
     svgEl.appendChild(world);
@@ -657,8 +913,8 @@
     drawPlaques(world);
     treeBuilt = true;
     bindZoom();
-    $("fitCloser").onclick = ev => { ev.stopPropagation(); fitCloser(); };
-    $("fitFull").onclick = ev => { ev.stopPropagation(); fitFull(); };
+    $("fitCloser").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fitCloser(); };
+    $("fitFull").onclick = ev => { ev.preventDefault(); ev.stopPropagation(); fitFull(); };
     requestAnimationFrame(() => fitCloser());
   }
 
