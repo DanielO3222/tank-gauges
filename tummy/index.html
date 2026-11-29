@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tummy Notes</title>
+<meta name="theme-color" content="#FFF6EC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tummy Notes">
+<meta name="description" content="Snap a photo of today's notebook page.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="hdr">
+    <h1>Tummy Notes</h1>
+    <p id="subDate" class="sub">Today</p>
+  </header>
+
+  <main id="viewToday" class="view">
+    <div id="reminder" class="banner" hidden>Don't forget today's page 📓</div>
+
+    <button id="snapBtn" class="snap" type="button" aria-label="Snap today's page">
+      <span class="plus" aria-hidden="true">+</span>
+      <span class="snapLbl">Snap today's page</span>
+    </button>
+
+    <section id="saved" class="saved" hidden>
+      <div id="savedTitle" class="savedTitle">Today's page ✓</div>
+      <p id="savedMsg" class="savedMsg"></p>
+      <div id="thumbs" class="thumbs"></div>
+      <button id="addAnother" class="secondary" type="button">Add another page</button>
+    </section>
+  </main>
+
+  <main id="viewWeek" class="view" hidden>
+    <section class="card" id="stomachCard">
+      <div class="example">Example data</div>
+      <div class="label">Good stomach days</div>
+      <div class="bignum" id="goodDays">5 of 7</div>
+      <div id="weekDots" class="dots" role="list" aria-label="Example stomach days"></div>
+      <p class="legend"><span>😊 Good</span><span>😐 Sore</span></p>
+    </section>
+    <section class="card" id="pagesCard">
+      <div class="label">Pages saved this week</div>
+      <div class="bignum" id="pagesSaved">0</div>
+      <p id="pagesHint" class="hint">Photos of your notebook, saved on this phone.</p>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button id="tabToday" class="tab on" type="button" role="tab" aria-selected="true" aria-controls="viewToday">Today</button>
+    <button id="tabWeek" class="tab" type="button" role="tab" aria-selected="false" aria-controls="viewWeek">My week</button>
+  </nav>
+</div>
+
+<input id="camIn" type="file" accept="image/*" capture="environment" hidden>
+<script src="app.js"></script>
+</body>
+</html>
