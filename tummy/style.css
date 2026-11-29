@@ -1,4 +1,4 @@
-/* Tummy Notes tn-v1.0 — warm, calm, high contrast, large type and taps. */
+/* Tummy Notes tn-v1.1 — warm, calm, high contrast, large type and taps. */
 :root{
   --bg:#FFF6EC;
   --ink:#2C1810;
@@ -54,10 +54,19 @@ button{font:inherit; color:inherit; cursor:pointer;}
 .saved:not(.cheer) .savedMsg{color:var(--muted); font-size:18px; font-weight:600;}
 
 .thumbs{display:flex; gap:12px; justify-content:center; flex-wrap:wrap;}
-.thumbs img{width:auto; height:auto; max-width:230px; max-height:280px; object-fit:contain; border-radius:18px;
+.thumbs img{width:auto; height:auto; max-width:220px; max-height:220px; object-fit:contain; border-radius:18px;
   border:3px solid var(--line); background:#fff; box-shadow:0 4px 14px rgba(44,24,16,.12);}
 
-.secondary{width:100%; min-height:64px; margin-top:20px; border:3px solid var(--coral-dk);
+.send{width:100%; min-height:80px; margin-top:18px; border:0; border-radius:22px;
+  background:linear-gradient(180deg,#FF8A62 0%,#E8482A 100%);
+  box-shadow:0 6px 0 #B8331A, 0 12px 20px rgba(184,51,26,.28);
+  color:#fff; font-size:24px; font-weight:800; line-height:1.2; padding:14px 16px;
+  text-shadow:0 2px 0 rgba(120,20,0,.35);}
+.send:active{transform:translateY(3px); box-shadow:0 3px 0 #B8331A, 0 6px 10px rgba(184,51,26,.25);}
+.send:disabled{opacity:.45; box-shadow:none; transform:none;}
+.shareHint{margin:14px 0 0; padding:16px 16px; background:var(--remind); border:2px solid #E8C25A;
+  border-radius:18px; font-size:22px; font-weight:700; text-align:center; color:#5A3A00; line-height:1.3;}
+.secondary{width:100%; min-height:64px; margin-top:12px; border:3px solid var(--coral-dk);
   border-radius:20px; background:#fff; color:var(--coral-dk); font-size:22px; font-weight:800;}
 .secondary:active{background:#FFF1EC;}
 

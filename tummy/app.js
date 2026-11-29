@@ -1,18 +1,9 @@
-/* Tummy Notes tn-v1.0 — snap a photo of today's handwritten notebook page.
-   Photos stay on this phone (IndexedDB). */
+/* Tummy Notes tn-v1.1 — snap a photo of today's handwritten notebook page.
+   Photos stay on this phone (IndexedDB). Send to Grok Bot uses the share sheet. */
 "use strict";
-const APP_VERSION = "tn-v1.0";
+const APP_VERSION = "tn-v1.1";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
-
-/* TODO(v2): sync saved pages to a private GitHub repo Pulse can read,
-   same pattern as Fuel (tank-gauges/food):
-     photos/<YYYY-MM-DD>/<id>.jpg
-     days/<YYYY-MM-DD>.json   — page ids + timestamps
-     log.json                 — Pulse writes stomach-day scores
-   A fine-grained token would live only in this phone's localStorage
-   (never in the public repo or in a chat). Do not build the sync in v1. */
-function syncToPulse(){ /* v2 */ }
 
 function today(){
   return new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -33,10 +24,15 @@ function nowLocalISO(){
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${off}`;
 }
 function weekStart(d){ return addDays(d, -dObj(d).getUTCDay()); }
+function isIOS(){
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
 
 let PHOTOS = [];
 let justSaved = false;
 let tab = "today";
+let shareFile = null;   // preloaded File for the Send button, so share() stays inside the tap
 const urlCache = new Map();
 
 /* ---------- IndexedDB ---------- */
@@ -113,7 +109,7 @@ async function addFiles(files, date){
 }
 
 /* Sunday–Saturday sample used only on the My week card. 5 good, 2 sore.
-   Clearly labeled "Example data" on screen. Real stomach scores come in v2. */
+   Clearly labeled "Example data" on screen. */
 const EXAMPLE = ["good","good","sore","good","good","sore","good"];
 
 function renderHeader(){
@@ -136,6 +132,7 @@ function setTab(name){
   $("#viewWeek").hidden = name !== "week";
   renderHeader();
   if (name === "week") renderWeek();
+  else renderToday();
 }
 
 function renderToday(){
@@ -146,7 +143,12 @@ function renderToday(){
   $("#reminder").hidden = has;
   $("#snapBtn").hidden = has;
   $("#saved").hidden = !has;
-  if (!has) return;
+  $("#shareHint").hidden = true;
+  if (!has){
+    shareFile = null;
+    $("#sendBtn").disabled = true;
+    return;
+  }
   if (justSaved){
     $("#savedTitle").textContent = "Got it!";
     $("#savedMsg").textContent = "Today's page is saved 🌼";
@@ -157,6 +159,7 @@ function renderToday(){
     $("#saved").classList.remove("cheer");
   }
   renderThumbs(list);
+  preloadShare(list);
 }
 
 async function renderThumbs(list){
@@ -169,6 +172,66 @@ async function renderThumbs(list){
     img.alt = "Today's notebook page";
     box.appendChild(img);
   }
+}
+
+async function preloadShare(list){
+  shareFile = null;
+  $("#sendBtn").disabled = true;
+  const latest = list[list.length - 1];
+  if (!latest) return;
+  try{
+    const rec = await idbGet("photos", latest.id);
+    const blob = rec && (rec.full || rec.thumb);
+    if (!blob) return;
+    shareFile = new File([blob], "tummy-notes-" + latest.date + ".jpg", {type:"image/jpeg"});
+    $("#sendBtn").disabled = false;
+  }catch(e){ console.warn(e); }
+}
+
+function shareText(){
+  return "My Tummy Notes page for " + fmtD(today(), {weekday:"long", month:"long", day:"numeric", year:"numeric"});
+}
+
+function clickDownload(url, name){
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name || "tummy-notes.jpg";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function fallbackSave(file){
+  const url = URL.createObjectURL(file);
+  if (isIOS()){
+    const w = window.open(url, "_blank");
+    if (!w) clickDownload(url, file.name);
+  } else {
+    clickDownload(url, file.name);
+  }
+  $("#shareHint").hidden = false;
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/* Must stay synchronous up to share()/fallback so the tap counts as a user gesture. */
+function onSendTap(){
+  const file = shareFile;
+  if (!file) return;
+  const data = {files:[file], title:"Today's page", text:shareText()};
+  try{
+    if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      const p = navigator.share(data);
+      if (p && typeof p.catch === "function"){
+        p.catch(err => {
+          if (err && err.name === "AbortError") return;
+          fallbackSave(file);
+        });
+      }
+      return;
+    }
+  }catch(e){ /* canShare can throw; use the save fallback */ }
+  fallbackSave(file);
 }
 
 function renderWeek(){
@@ -214,6 +277,7 @@ function boot(){
   $("#tabWeek").addEventListener("click", () => { justSaved = false; setTab("week"); });
   $("#snapBtn").addEventListener("click", openCamera);
   $("#addAnother").addEventListener("click", openCamera);
+  $("#sendBtn").addEventListener("click", onSendTap);
   $("#camIn").addEventListener("change", ev => onFiles(ev.target.files));
   if ("serviceWorker" in navigator){
     navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -1,5 +1,5 @@
 /* Tummy Notes service worker, scope /tummy/. App shell cache-first. */
-const VERSION = "tn-v1.0";
+const VERSION = "tn-v1.1";
 const SHELL = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 self.addEventListener("install", e => {

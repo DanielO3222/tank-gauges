@@ -1,6 +1,8 @@
-"""Tummy Notes tn-v1.0 headless check at iPhone size (390x844).
+"""Tummy Notes tn-v1.1 headless check at iPhone size (390x844).
 Loads, the + opens the file input, a test image saves and shows the confirmation,
-the week view renders, no console errors. Screenshots -> /workspace/tummy-notes/screenshots."""
+Send to my Grok Bot calls a stubbed share() with one image File, the fallback
+path shows the save hint, the week view renders, no console errors.
+Screenshots -> /workspace/tummy-notes/screenshots."""
 import os, sys, time, subprocess
 from playwright.sync_api import sync_playwright
 
@@ -27,6 +29,7 @@ try:
         ctx = b.new_context(
             viewport={"width": 390, "height": 844}, device_scale_factor=3,
             is_mobile=True, has_touch=True,
+            accept_downloads=True,
             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1")
         pg = ctx.new_page()
         errs = []
@@ -63,6 +66,59 @@ try:
         check(pg.locator("#thumbs img").count() >= 1, "thumbnail shown")
         check(pg.is_visible("#addAnother") and "Add another page" in pg.inner_text("#addAnother"),
               "Add another page shown")
+
+        # Send to my Grok Bot — stub Web Share, then click
+        pg.wait_for_function("!document.querySelector('#sendBtn').disabled")
+        check(pg.is_visible("#sendBtn") and "Send to my Grok Bot" in pg.inner_text("#sendBtn"),
+              "Send to my Grok Bot button visible")
+        sendH = pg.evaluate("() => document.querySelector('#sendBtn').getBoundingClientRect().height")
+        check(sendH >= 60, f"send button tap target >= 60px: {sendH}")
+        pg.screenshot(path=SS + "/share-button.png", full_page=False)
+        pg.evaluate("""() => {
+          window.__shareCalls = [];
+          navigator.canShare = (data) => !!(data && data.files && data.files.length);
+          navigator.share = (data) => {
+            const f = data && data.files && data.files[0];
+            window.__shareCalls.push({
+              title: data && data.title,
+              text: data && data.text,
+              fileCount: data && data.files ? data.files.length : 0,
+              fileName: f && f.name,
+              fileType: f && f.type,
+              isFile: !!(f && f instanceof File),
+              size: f && f.size
+            });
+            return Promise.resolve();
+          };
+        }""")
+        pg.click("#sendBtn")
+        pg.wait_for_function("window.__shareCalls && window.__shareCalls.length > 0")
+        calls = pg.evaluate("() => window.__shareCalls")
+        c0 = calls[0] if calls else {}
+        check(len(calls) == 1 and c0.get("fileCount") == 1 and c0.get("isFile") and (c0.get("fileType") or "").startswith("image/"),
+              f"share() called with one image File: {c0}")
+        check(c0.get("title") == "Today's page" and "Tummy Notes page for" in (c0.get("text") or "") and (c0.get("size") or 0) > 0,
+              f"share title/text/size: {c0}")
+        check(pg.is_hidden("#shareHint"), "successful share does not show the fallback hint")
+
+        # Fallback path: file sharing not supported
+        pg.evaluate("""() => {
+          navigator.canShare = () => false;
+        }""")
+        # iOS UA opens the image in a new tab; allow that popup
+        popup = None
+        try:
+            with pg.expect_popup(timeout=2000) as pop:
+                pg.click("#sendBtn")
+            popup = pop.value
+        except Exception:
+            pg.click("#sendBtn")
+        pg.wait_for_function("document.querySelector('#shareHint') && !document.querySelector('#shareHint').hidden")
+        check(pg.is_visible("#shareHint") and "Saved! Now open Grok Bot and tap + to add this photo." in pg.inner_text("#shareHint"),
+              "fallback hint shown")
+        if popup:
+            popup.close()
+
         pg.screenshot(path=SS + "/today-after.png", full_page=False)
         pg.click("#tabWeek")
         pg.wait_for_selector("#weekDots .dot")
@@ -73,6 +129,14 @@ try:
         check(pg.inner_text("#pagesSaved").strip() == "1",
               "pages saved this week is real: " + pg.inner_text("#pagesSaved").strip())
         pg.screenshot(path=SS + "/my-week.png", full_page=False)
+
+        # Returning to Today (already-snapped state) still shows Send
+        pg.click("#tabToday")
+        pg.wait_for_timeout(200)
+        check(pg.is_visible("#sendBtn") and "Send to my Grok Bot" in pg.inner_text("#sendBtn")
+              and "Today's page" in pg.inner_text("#savedTitle"),
+              "Send button still on Today after leaving and coming back")
+
         check(not errs, "no console errors: " + " | ".join(errs))
         b.close()
 finally:
