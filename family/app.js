@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.2";
+  const APP_VERSION = "ft-v1.3";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -435,8 +435,8 @@
   }
   function zoomRange() {
     const { w, h } = stageSize();
-    const fitW = w / TREE_BOX.w;
-    return { min: 11 / 16, max: 3.2, fitW };
+    const fit = Math.min(w / TREE_BOX.w, h / TREE_BOX.h);
+    return { min: fit * 0.9, max: 3.2, fit };
   }
   function applyCam() {
     if (!treeWorldEl) return;
@@ -491,16 +491,9 @@
     applyCamNow();
   }
   function fitFull() {
-    /* Fit to WIDTH so names stay readable (~11px min). Pan vertically to see the rest. */
     stopInertia();
     setMoving(false);
-    const { w, h } = stageSize();
-    const bw = TREE_BOX.w, bh = TREE_BOX.h;
-    cam.s = Math.max(w / bw, 11 / 16);
-    cam.tx = (w - cam.s * bw) / 2;
-    const contentH = cam.s * bh;
-    cam.ty = contentH <= h ? (h - contentH) / 2 : 8;
-    applyCamNow();
+    cameraOnBox(TREE_BOX.x, TREE_BOX.y, TREE_BOX.x + TREE_BOX.w, TREE_BOX.y + TREE_BOX.h, 0);
   }
   function fitCloser() {
     stopInertia();
@@ -903,7 +896,7 @@
         <button type="button" id="fitCloser" aria-label="Zoom to Daniel and his parents">Closer</button>
         <button type="button" id="fitFull" aria-label="Fit the whole tree">Fit</button>
       </div>
-      <p class="hint">Drag to move, pinch to zoom. Tap Fit for the full width.</p>
+      <p class="hint">Drag to move, pinch to zoom. Tap Fit to see everyone.</p>
     `;
     buildLayout();
     stageEl = stage;
