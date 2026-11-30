@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.3";
+  const APP_VERSION = "ft-v1.4";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -20,7 +20,7 @@
 
   const COUPLES = [
     ["daniel", "anna"],
-    ["leonard", "pgmother"],
+    ["leonard", "dorothys"],
     ["gordon", "amy"],
     ["orbra", "dorothy"],
     ["williamy", "inez"],
@@ -34,7 +34,7 @@
   /* child -> parents that should draw a stem (dashed if parentsUnconfirmed) */
   const STEMS = [
     { child: "daniel", parents: ["dennis", "dianna"], dashed: false, noBar: true },
-    { child: "dennis", parents: ["leonard", "pgmother"], dashed: false },
+    { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
     { child: "dianna", parents: ["gordon", "amy"], dashed: false },
     { child: "gordon", parents: ["orbra", "dorothy"], dashed: false },
     { child: "amy", parents: ["williamy", "inez"], dashed: false },
@@ -83,10 +83,19 @@
     return lines.length ? lines : [s];
   }
   function computeLines(p) {
-    const m = p.name.match(/^(.*?)\s*(\([^)]+\))\s*$/);
-    const parts = m ? [m[1], m[2]] : [p.name];
-    if (!p.living && !m && p.maidenNote) {
-      parts.push(p.maidenNote.replace(/^Maiden name /i, ""));
+    const parts = [];
+    let rest = p.name;
+    const re = /^(.*?)\s*(\([^)]+\))\s*$/;
+    while (rest) {
+      const m = rest.match(re);
+      if (!m) { parts.unshift(rest); break; }
+      parts.unshift(m[2]);
+      rest = m[1];
+    }
+    if (!p.living && p.maidenNote) {
+      const note = p.maidenNote.replace(/^Maiden name /i, "");
+      const blob = parts.join(" ").toLowerCase();
+      if (note && !blob.includes(note.toLowerCase()) && !blob.includes("maiden")) parts.push(note);
     }
     const out = [];
     parts.forEach((part, i) => {
@@ -163,7 +172,7 @@
     const yPar = y + 70;
     const yDan = yPar + ROW;
 
-    const olsonW = coupleSpan("leonard", "pgmother");
+    const olsonW = coupleSpan("leonard", "dorothys");
     const olsonLeft = PAD;
     const maternalLeft = olsonLeft + olsonW + SIDE_GAP;
 
@@ -193,10 +202,10 @@
     placeCouple("gordon", "amy", matMid, yGrand);
 
     /* Olson grandparents: own region on the left, clear of the maternal tree */
-    placeCouple("leonard", "pgmother", olsonLeft + olsonW / 2, yGrand);
+    placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
 
     /* Trunk: Daniel and his parents, close together, under the corridor between the two sides */
-    const olsonRight = LAYOUT.pgmother.x + LAYOUT.pgmother.w / 2;
+    const olsonRight = LAYOUT.dorothys.x + LAYOUT.dorothys.w / 2;
     const matLeft = LAYOUT.gordon.x - LAYOUT.gordon.w / 2;
     const trunkMid = (olsonRight + matLeft) / 2;
     placeCouple("dennis", "dianna", trunkMid, yPar, 24);
@@ -205,7 +214,7 @@
     resolveOverlaps();
 
     /* If overlap-resolution nudged anyone, keep the Olson side left of a clear gap. */
-    const olsonIds = ["leonard", "pgmother"];
+    const olsonIds = ["leonard", "dorothys"];
     const matIds = Object.keys(LAYOUT).filter(id => !olsonIds.includes(id) && !["daniel", "anna", "dennis", "dianna"].includes(id));
     const olsonR = Math.max(...olsonIds.map(id => boxOf(id).x + boxOf(id).w));
     const matL = Math.min(...matIds.map(id => boxOf(id).x));
@@ -357,7 +366,9 @@
         ${p.photoCredit ? `<p class="credit">${esc(p.photoCredit)}</p>` : ""}` : "";
       const extra = p.extraPhoto ? `<div class="frame" style="max-width:100%"><img src="${p.extraPhoto}" alt="${esc(p.extraPhotoAlt || "")}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>` : "";
       const badge = (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible / unconfirmed" : "Unconfirmed"}</span></p>` : "";
-      const obit = p.obituary ? `<a class="obit" href="${esc(p.obituary.href)}" target="_blank" rel="noopener">Obituary</a>` : "";
+      const obit = p.obituary ? `<a class="obit" href="${esc(p.obituary.href)}" target="_blank" rel="noopener">${esc(p.obituary.label || "Obituary")}</a>` : "";
+      const grave = (!p.obituary && p.grave) ? `<a class="obit" href="${esc(p.grave.href)}" target="_blank" rel="noopener">${esc(p.grave.label || "Find a Grave")}</a>` : "";
+      const service = p.service ? `<p class="service"><span class="svcstar" aria-hidden="true">★</span> ${esc(p.service)}</p>` : "";
       const src = (p.sources && p.sources.length) ? `<div class="clbl">Sources</div><div class="src">${p.sources.map(s => `<a href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join("")}</div>` : "";
       stage.innerHTML = `<div class="panel" id="personCard" data-id="${id}">
         ${photo}
@@ -367,10 +378,12 @@
         ${p.years ? `<p class="pyears">${esc(p.years)}</p>` : ""}
         ${p.yearsNote ? `<p class="credit" style="max-width:none">${esc(p.yearsNote)}</p>` : ""}
         ${p.place ? `<p class="pplace">${esc(p.place)}</p>` : ""}
+        ${service}
         <p class="prole">${esc(p.role || "")}</p>
         ${p.story ? `<div class="story">${esc(p.story)}</div>` : ""}
         ${p.origin ? `<p class="origin">${esc(p.origin)}</p>` : ""}
         ${obit}
+        ${grave}
         ${chips("Parents", p.parents, p.parentsUnconfirmed)}
         ${chips("Spouse", p.spouse)}
         ${chips("Children", p.children)}
@@ -581,7 +594,7 @@
       fill: "url(#goldV)", filter: "url(#glow)", class: "fx", opacity: ".95"
     }));
     /* main limbs toward the two family regions */
-    const olson = { x: midX("leonard", "pgmother"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
+    const olson = { x: midX("leonard", "dorothys"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
     const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
     const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
     const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };

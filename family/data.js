@@ -36,7 +36,7 @@ window.FAMILY = {
       role: "Father",
       living: true,
       generation: 2,
-      parents: ["leonard", "pgmother"],
+      parents: ["leonard", "dorothys"],
       spouse: [],
       children: ["daniel"]
     },
@@ -54,39 +54,44 @@ window.FAMILY = {
     },
     leonard: {
       id: "leonard",
-      name: "Leonard Olson",
+      name: "Leonard E. Olson",
       short: "Leonard Olson",
-      aliases: ["Leonard Olson"],
+      aliases: ["Leonard E. Olson", "Leonard Olson"],
       role: "Paternal grandfather",
       living: false,
-      vitalUnknown: true,
-      years: "Dates not yet found",
-      place: "Born in the USA, most likely Nebraska, possibly Kansas",
+      years: "8 August 1921 – 18 August 2014",
+      place: "Lived in Westminster, Colorado; buried at Fort Logan National Cemetery, Denver",
+      service: "WWII · Sgt, USAAF",
       generation: 3,
-      story: "Daniel's grandfather on his father's side, per Daniel. Daniel says Leonard was born in the United States, most likely Nebraska, possibly Kansas, and that Leonard's parents immigrated from Sweden. Free obituaries, graves, and other records were searched for a Leonard Olson tied to Dennis or Daniel, or to Wiggins or Fort Morgan. No record met that test, so his parents' names, his dates, and his wife's name are not yet known. Several other men with this name were checked and are not a match. Further research is waiting on more family detail.",
-      origin: "United States by Leonard's generation. Daniel says Leonard's parents immigrated from Sweden.",
+      story: "Daniel's grandfather on his father's side, and the father of Dennis Olson. He was a sergeant in the U.S. Army Air Forces in World War II, from August 1942 to November 1945. He lived in Westminster, Colorado, and is buried at Fort Logan National Cemetery in Denver.",
+      origin: "Daniel has said Leonard's parents immigrated from Sweden.",
+      grave: { label: "Find a Grave", href: "https://www.findagrave.com/memorial/134711218/leonard-e-olson" },
       parents: [],
-      spouse: ["pgmother"],
+      spouse: ["dorothys"],
       children: ["dennis"],
-      sources: []
+      sources: [
+        { label: "Find a Grave, Leonard E. Olson", href: "https://www.findagrave.com/memorial/134711218/leonard-e-olson" }
+      ]
     },
-    pgmother: {
-      id: "pgmother",
-      name: "Name not yet known",
-      short: "Paternal grandmother",
-      aliases: ["paternal grandmother"],
+    dorothys: {
+      id: "dorothys",
+      name: "Dorothy S. (maiden name unknown) (Olson)",
+      short: "Dorothy S. Olson",
+      aliases: ["Dorothy S. Olson", "Dorothy Olson", "Dorothy S.", "paternal grandmother"],
       role: "Paternal grandmother",
       living: false,
-      vitalUnknown: true,
-      years: "",
-      place: "",
+      maidenNote: "Maiden name unknown",
+      years: "3 March 1925 – 26 February 2006",
+      place: "Buried at Fort Logan National Cemetery, Denver, with Leonard E. Olson",
       generation: 3,
-      story: "Daniel's grandmother on his father's side. Her name, dates, and origins are not yet known.",
-      unknownPerson: true,
+      story: "Daniel's grandmother on his father's side, and the mother of Dennis Olson. Her maiden name is not known. She is buried with her husband, Leonard E. Olson, at Fort Logan National Cemetery in Denver. She is not the same person as Dorothy Harshman (Ledford), Daniel's great-grandmother on his mother's side.",
+      grave: { label: "Find a Grave", href: "https://www.findagrave.com/memorial/36185545/dorothy-s-olson" },
       parents: [],
       spouse: ["leonard"],
       children: ["dennis"],
-      sources: []
+      sources: [
+        { label: "Find a Grave, Dorothy S. Olson", href: "https://www.findagrave.com/memorial/36185545/dorothy-s-olson" }
+      ]
     },
     gordon: {
       id: "gordon",
@@ -492,7 +497,7 @@ window.FAMILY = {
   },
   gens: [
     { id: "parents", title: "Parents", ids: ["dennis", "dianna"] },
-    { id: "grandparents", title: "Grandparents", ids: ["leonard", "pgmother", "gordon", "amy"] },
+    { id: "grandparents", title: "Grandparents", ids: ["leonard", "dorothys", "gordon", "amy"] },
     { id: "great", title: "Great-grandparents", ids: ["orbra", "dorothy", "williamy", "inez"] },
     { id: "second", title: "2nd great-grandparents", ids: ["wmsledford", "sarahboyd", "fletcher", "lilian", "carl", "edith"] },
     { id: "earlier", title: "Earlier Ledfords", ids: ["jamesy", "bethena", "samuel", "martha", "earlier"], note: "These earlier generations are unconfirmed leads, except that a J. Y. Ledford of parental age is independently named in an 1890 Texas County marriage consent record." }

@@ -109,3 +109,7 @@ a{color:var(--gold-lt)}
 #refreshBtn{color:var(--gold);min-width:48px;min-height:48px}
 #refreshBtn.spin svg{animation:ftspin .8s linear infinite}
 @keyframes ftspin{to{transform:rotate(360deg)}}
+
+.service{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px auto 12px;
+  color:var(--gold-lt);font-weight:700;font-size:14px;letter-spacing:.03em}
+.svcstar{color:var(--gold);font-size:16px;line-height:1}
