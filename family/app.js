@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.4";
+  const APP_VERSION = "ft-v1.5";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -21,6 +21,7 @@
   const COUPLES = [
     ["daniel", "anna"],
     ["leonard", "dorothys"],
+    ["oliver", "pearl"],
     ["gordon", "amy"],
     ["orbra", "dorothy"],
     ["williamy", "inez"],
@@ -35,6 +36,7 @@
   const STEMS = [
     { child: "daniel", parents: ["dennis", "dianna"], dashed: false, noBar: true },
     { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
+    { child: "dorothys", parents: ["oliver", "pearl"], dashed: false },
     { child: "dianna", parents: ["gordon", "amy"], dashed: false },
     { child: "gordon", parents: ["orbra", "dorothy"], dashed: false },
     { child: "amy", parents: ["williamy", "inez"], dashed: false },
@@ -172,9 +174,13 @@
     const yPar = y + 70;
     const yDan = yPar + ROW;
 
+    /* Olson side first so the maternal tree can keep a clear gap, including Smith parents at this row. */
     const olsonW = coupleSpan("leonard", "dorothys");
     const olsonLeft = PAD;
-    const maternalLeft = olsonLeft + olsonW + SIDE_GAP;
+    placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
+    placeCouple("oliver", "pearl", LAYOUT.dorothys.x, yGreat);
+    const olsonR0 = Math.max(...["leonard", "dorothys", "oliver", "pearl"].map(id => boxOf(id).x + boxOf(id).w));
+    const maternalLeft = olsonR0 + SIDE_GAP;
 
     /* Maternal great-grandparents, left to right: Orbra+Dorothy, Merrill, William+Inez */
     const odW = coupleSpan("orbra", "dorothy");
@@ -201,9 +207,6 @@
     const matMid = ( (LAYOUT.orbra.x + LAYOUT.dorothy.x) / 2 + (LAYOUT.williamy.x + LAYOUT.inez.x) / 2 ) / 2;
     placeCouple("gordon", "amy", matMid, yGrand);
 
-    /* Olson grandparents: own region on the left, clear of the maternal tree */
-    placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
-
     /* Trunk: Daniel and his parents, close together, under the corridor between the two sides */
     const olsonRight = LAYOUT.dorothys.x + LAYOUT.dorothys.w / 2;
     const matLeft = LAYOUT.gordon.x - LAYOUT.gordon.w / 2;
@@ -214,7 +217,7 @@
     resolveOverlaps();
 
     /* If overlap-resolution nudged anyone, keep the Olson side left of a clear gap. */
-    const olsonIds = ["leonard", "dorothys"];
+    const olsonIds = ["leonard", "dorothys", "oliver", "pearl"];
     const matIds = Object.keys(LAYOUT).filter(id => !olsonIds.includes(id) && !["daniel", "anna", "dennis", "dianna"].includes(id));
     const olsonR = Math.max(...olsonIds.map(id => boxOf(id).x + boxOf(id).w));
     const matL = Math.min(...matIds.map(id => boxOf(id).x));
@@ -595,6 +598,7 @@
     }));
     /* main limbs toward the two family regions */
     const olson = { x: midX("leonard", "dorothys"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
+    const smith = { x: midX("oliver", "pearl"), y: LAYOUT.oliver.y + LAYOUT.oliver.h / 2 };
     const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
     const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
     const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };
@@ -608,6 +612,7 @@
       [`M${cx} ${parY} C${cx} ${parY - 20} ${LAYOUT.dennis.x} ${parY - 20} ${LAYOUT.dennis.x} ${LAYOUT.dennis.y + LAYOUT.dennis.h / 2}`, 7],
       [`M${cx} ${parY} C${cx} ${parY - 20} ${LAYOUT.dianna.x} ${parY - 20} ${LAYOUT.dianna.x} ${LAYOUT.dianna.y + LAYOUT.dianna.h / 2}`, 7],
       [`M${LAYOUT.dennis.x} ${LAYOUT.dennis.y - LAYOUT.dennis.h / 2} C${LAYOUT.dennis.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${olson.y}`, 6],
+      [`M${LAYOUT.dorothys.x} ${LAYOUT.dorothys.y - LAYOUT.dorothys.h / 2} C${LAYOUT.dorothys.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${smith.y}`, 5],
       [`M${LAYOUT.dianna.x} ${LAYOUT.dianna.y - LAYOUT.dianna.h / 2} C${LAYOUT.dianna.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${mat.y}`, 6],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + od.y) / 2} ${od.x} ${(mat.y + od.y) / 2} ${od.x} ${od.y}`, 5],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + wi.y) / 2} ${wi.x} ${(mat.y + wi.y) / 2} ${wi.x} ${wi.y}`, 5],

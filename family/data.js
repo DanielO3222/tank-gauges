@@ -75,22 +75,58 @@ window.FAMILY = {
     },
     dorothys: {
       id: "dorothys",
-      name: "Dorothy S. (maiden name unknown) (Olson)",
-      short: "Dorothy S. Olson",
-      aliases: ["Dorothy S. Olson", "Dorothy Olson", "Dorothy S.", "paternal grandmother"],
+      name: "Dorothy Mae Smith (Olson)",
+      short: "Dorothy Smith",
+      aliases: ["Dorothy Mae Smith", "Dorothy Smith", "Dorothy Mae Olson", "Dorothy Olson", "Dorothy S. Olson", "Dorothy S.", "paternal grandmother"],
       role: "Paternal grandmother",
       living: false,
-      maidenNote: "Maiden name unknown",
       years: "3 March 1925 – 26 February 2006",
-      place: "Buried at Fort Logan National Cemetery, Denver, with Leonard E. Olson",
+      place: "Born Elk Creek, Johnson County, Nebraska; buried at Fort Logan National Cemetery, Denver, with Leonard E. Olson",
       generation: 3,
-      story: "Daniel's grandmother on his father's side, and the mother of Dennis Olson. Her maiden name is not known. She is buried with her husband, Leonard E. Olson, at Fort Logan National Cemetery in Denver. She is not the same person as Dorothy Harshman (Ledford), Daniel's great-grandmother on his mother's side.",
+      story: "Daniel's grandmother on his father's side, and the mother of Dennis Olson. She was born Dorothy Mae Smith on 3 March 1925 in Elk Creek, Johnson County, Nebraska, and died 26 February 2006. She is buried with her husband, Leonard E. Olson, at Fort Logan National Cemetery in Denver. Her parents were Oliver K. Smith and Pearl I. Tucker, as named on her Social Security application (SS-5) in the National Archives Access to Archival Databases. She is not the same person as Dorothy Harshman (Ledford), Daniel's great-grandmother on his mother's side.",
       grave: { label: "Find a Grave", href: "https://www.findagrave.com/memorial/36185545/dorothy-s-olson" },
-      parents: [],
+      parents: ["oliver", "pearl"],
       spouse: ["leonard"],
       children: ["dennis"],
       sources: [
-        { label: "Find a Grave, Dorothy S. Olson", href: "https://www.findagrave.com/memorial/36185545/dorothy-s-olson" }
+        { label: "Find a Grave, Dorothy S. Olson", href: "https://www.findagrave.com/memorial/36185545/dorothy-s-olson" },
+        { label: "Dorothy's Social Security application (SS-5), NARA AAD", href: "https://aad.archives.gov/aad/fielded-search.jsp?dt=3434&tf=F&cat=all&bc=sl" }
+      ]
+    },
+    oliver: {
+      id: "oliver",
+      name: "Oliver K. Smith",
+      short: "Oliver Smith",
+      aliases: ["Oliver K. Smith", "Oliver Smith"],
+      role: "Great-grandfather",
+      living: false,
+      years: "",
+      place: "",
+      generation: 4,
+      story: "Father of Dorothy Mae Smith (Olson). Named on her Social Security application (SS-5), NARA AAD. Dates are not listed here.",
+      parents: [],
+      spouse: ["pearl"],
+      children: ["dorothys"],
+      sources: [
+        { label: "Dorothy's Social Security application (SS-5), NARA AAD", href: "https://aad.archives.gov/aad/fielded-search.jsp?dt=3434&tf=F&cat=all&bc=sl" }
+      ]
+    },
+    pearl: {
+      id: "pearl",
+      name: "Pearl I. Tucker (Smith)",
+      short: "Pearl Tucker",
+      aliases: ["Pearl I. Tucker", "Pearl Tucker", "Pearl I. Smith", "Pearl Smith"],
+      role: "Great-grandmother",
+      living: false,
+      years: "",
+      place: "",
+      generation: 4,
+      story: "Mother of Dorothy Mae Smith (Olson). Named under her maiden name, Pearl I. Tucker, on Dorothy's Social Security application (SS-5), NARA AAD. Dates are not listed here.",
+      parents: [],
+      spouse: ["oliver"],
+      children: ["dorothys"],
+      sources: [
+        { label: "Dorothy's Social Security application (SS-5), NARA AAD", href: "https://aad.archives.gov/aad/fielded-search.jsp?dt=3434&tf=F&cat=all&bc=sl" }
       ]
     },
     gordon: {
@@ -498,7 +534,7 @@ window.FAMILY = {
   gens: [
     { id: "parents", title: "Parents", ids: ["dennis", "dianna"] },
     { id: "grandparents", title: "Grandparents", ids: ["leonard", "dorothys", "gordon", "amy"] },
-    { id: "great", title: "Great-grandparents", ids: ["orbra", "dorothy", "williamy", "inez"] },
+    { id: "great", title: "Great-grandparents", ids: ["oliver", "pearl", "orbra", "dorothy", "williamy", "inez"] },
     { id: "second", title: "2nd great-grandparents", ids: ["wmsledford", "sarahboyd", "fletcher", "lilian", "carl", "edith"] },
     { id: "earlier", title: "Earlier Ledfords", ids: ["jamesy", "bethena", "samuel", "martha", "earlier"], note: "These earlier generations are unconfirmed leads, except that a J. Y. Ledford of parental age is independently named in an 1890 Texas County marriage consent record." }
   ],
