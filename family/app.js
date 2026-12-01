@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.6";
+  const APP_VERSION = "ft-v1.7";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -22,6 +22,7 @@
     ["daniel", "anna"],
     ["leonard", "dorothys"],
     ["oscar", "edna"],
+    ["magnus", "maria"],
     ["oliver", "pearl"],
     ["gordon", "amy"],
     ["orbra", "dorothy"],
@@ -38,6 +39,7 @@
     { child: "daniel", parents: ["dennis", "dianna"], dashed: false, noBar: true },
     { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
     { child: "dorothys", parents: ["oliver", "pearl"], dashed: false },
+    { child: "oscar", parents: ["magnus", "maria"], dashed: true },
     { child: "leonard", parents: ["oscar", "edna"], dashed: false },
     { child: "dean", parents: ["oscar", "edna"], dashed: false },
     { child: "albert", parents: ["oscar", "edna"], dashed: false },
@@ -106,6 +108,7 @@
       const blob = parts.join(" ").toLowerCase();
       if (note && !blob.includes(note.toLowerCase()) && !blob.includes("maiden")) parts.push(note);
     }
+    if (p.likely && !parts.join(" ").toLowerCase().includes("likely")) parts.push("Likely");
     const out = [];
     parts.forEach((part, i) => {
       wrapLine(part, i === 0 ? 700 : 600, MAX_TEXT).forEach(ln => out.push(ln));
@@ -182,11 +185,12 @@
     const yDan = yPar + ROW;
 
     /* Olson side first so the maternal tree can keep a clear gap. */
-    const OLSON_IDS = ["oscar", "edna", "oliver", "pearl", "leonard", "dorothys", "dean", "albert", "ruth", "charlotte", "bud"];
+    const OLSON_IDS = ["magnus", "maria", "oscar", "edna", "oliver", "pearl", "leonard", "dorothys", "dean", "albert", "ruth", "charlotte", "bud"];
     const olsonW = coupleSpan("leonard", "dorothys");
     const olsonLeft = PAD;
     placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
     placeCouple("oscar", "edna", LAYOUT.leonard.x, yGreat);
+    placeCouple("magnus", "maria", LAYOUT.oscar.x, y2g);
     placeCouple("oliver", "pearl", LAYOUT.dorothys.x, yGreat);
     /* Keep Oscar/Edna and Oliver/Pearl from overlapping on the great-grandparent row. */
     {
@@ -408,7 +412,7 @@
       const photo = p.photo ? `<div class="frame"><img src="${p.photo}" alt="${esc(p.photoAlt || p.name)}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>
         ${p.photoCredit ? `<p class="credit">${esc(p.photoCredit)}</p>` : ""}` : "";
       const extra = p.extraPhoto ? `<div class="frame" style="max-width:100%"><img src="${p.extraPhoto}" alt="${esc(p.extraPhotoAlt || "")}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>` : "";
-      const badge = (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible / unconfirmed" : "Unconfirmed"}</span></p>` : "";
+      const badge = p.likely ? `<p class="pplace"><span class="badge">Likely</span></p>` : (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible / unconfirmed" : "Unconfirmed"}</span></p>` : "";
       const obit = p.obituary ? `<a class="obit" href="${esc(p.obituary.href)}" target="_blank" rel="noopener">${esc(p.obituary.label || "Obituary")}</a>` : "";
       const grave = (!p.obituary && p.grave) ? `<a class="obit" href="${esc(p.grave.href)}" target="_blank" rel="noopener">${esc(p.grave.label || "Find a Grave")}</a>` : "";
       const service = p.service ? `<p class="service"><span class="svcstar" aria-hidden="true">★</span> ${esc(p.service)}</p>` : "";
@@ -640,6 +644,7 @@
     const olson = { x: midX("leonard", "dorothys"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
     const smith = { x: midX("oliver", "pearl"), y: LAYOUT.oliver.y + LAYOUT.oliver.h / 2 };
     const oe = { x: midX("oscar", "edna"), y: LAYOUT.oscar.y + LAYOUT.oscar.h / 2 };
+    const mm = { x: midX("magnus", "maria"), y: LAYOUT.magnus.y + LAYOUT.magnus.h / 2 };
     const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
     const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
     const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };
@@ -655,6 +660,7 @@
       [`M${LAYOUT.dennis.x} ${LAYOUT.dennis.y - LAYOUT.dennis.h / 2} C${LAYOUT.dennis.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${olson.y}`, 6],
       [`M${LAYOUT.dorothys.x} ${LAYOUT.dorothys.y - LAYOUT.dorothys.h / 2} C${LAYOUT.dorothys.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${smith.y}`, 5],
       [`M${LAYOUT.leonard.x} ${LAYOUT.leonard.y - LAYOUT.leonard.h / 2} C${LAYOUT.leonard.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${oe.y}`, 5],
+      [`M${LAYOUT.oscar.x} ${LAYOUT.oscar.y - LAYOUT.oscar.h / 2} C${LAYOUT.oscar.x} ${(LAYOUT.oscar.y + mm.y) / 2} ${mm.x} ${(LAYOUT.oscar.y + mm.y) / 2} ${mm.x} ${mm.y}`, 4],
       [`M${LAYOUT.dianna.x} ${LAYOUT.dianna.y - LAYOUT.dianna.h / 2} C${LAYOUT.dianna.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${mat.y}`, 6],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + od.y) / 2} ${od.x} ${(mat.y + od.y) / 2} ${od.x} ${od.y}`, 5],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + wi.y) / 2} ${wi.x} ${(mat.y + wi.y) / 2} ${wi.x} ${wi.y}`, 5],
@@ -743,7 +749,7 @@
     Object.keys(LAYOUT).forEach(id => {
       const p = P[id]; if (!p) return;
       const b = plaqueBox(id);
-      const dashed = p.possible || p.unconfirmed || p.offTree;
+      const dashed = p.possible || p.unconfirmed || p.likely || p.offTree;
       const grp = se("g", {
         class: "plaque",
         id: "pl-" + id,
