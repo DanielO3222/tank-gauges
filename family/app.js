@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.5";
+  const APP_VERSION = "ft-v1.6";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -21,6 +21,7 @@
   const COUPLES = [
     ["daniel", "anna"],
     ["leonard", "dorothys"],
+    ["oscar", "edna"],
     ["oliver", "pearl"],
     ["gordon", "amy"],
     ["orbra", "dorothy"],
@@ -37,6 +38,12 @@
     { child: "daniel", parents: ["dennis", "dianna"], dashed: false, noBar: true },
     { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
     { child: "dorothys", parents: ["oliver", "pearl"], dashed: false },
+    { child: "leonard", parents: ["oscar", "edna"], dashed: false },
+    { child: "dean", parents: ["oscar", "edna"], dashed: false },
+    { child: "albert", parents: ["oscar", "edna"], dashed: false },
+    { child: "ruth", parents: ["oscar", "edna"], dashed: false },
+    { child: "charlotte", parents: ["oscar", "edna"], dashed: false },
+    { child: "bud", parents: ["oscar", "edna"], dashed: false },
     { child: "dianna", parents: ["gordon", "amy"], dashed: false },
     { child: "gordon", parents: ["orbra", "dorothy"], dashed: false },
     { child: "amy", parents: ["williamy", "inez"], dashed: false },
@@ -174,12 +181,45 @@
     const yPar = y + 70;
     const yDan = yPar + ROW;
 
-    /* Olson side first so the maternal tree can keep a clear gap, including Smith parents at this row. */
+    /* Olson side first so the maternal tree can keep a clear gap. */
+    const OLSON_IDS = ["oscar", "edna", "oliver", "pearl", "leonard", "dorothys", "dean", "albert", "ruth", "charlotte", "bud"];
     const olsonW = coupleSpan("leonard", "dorothys");
     const olsonLeft = PAD;
     placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
+    placeCouple("oscar", "edna", LAYOUT.leonard.x, yGreat);
     placeCouple("oliver", "pearl", LAYOUT.dorothys.x, yGreat);
-    const olsonR0 = Math.max(...["leonard", "dorothys", "oliver", "pearl"].map(id => boxOf(id).x + boxOf(id).w));
+    /* Keep Oscar/Edna and Oliver/Pearl from overlapping on the great-grandparent row. */
+    {
+      const oR = boxOf("edna").x + boxOf("edna").w;
+      const sL = boxOf("oliver").x;
+      if (sL - oR < MIN_GAP) {
+        const push = MIN_GAP - (sL - oR);
+        LAYOUT.oliver.x += push;
+        LAYOUT.pearl.x += push;
+      }
+    }
+    /* Compact sibling group to the left of Oscar and Leonard, two columns. */
+    {
+      const SIBS = ["dean", "albert", "ruth", "charlotte", "bud"];
+      const sibGap = 16;
+      const cols = 2;
+      const spineL = Math.min(...["oscar", "edna", "leonard"].map(id => LAYOUT[id].x - LAYOUT[id].w / 2));
+      let rightX = spineL - MIN_GAP;
+      let row = 0;
+      for (let i = 0; i < SIBS.length; i += cols) {
+        const rowIds = SIBS.slice(i, i + cols);
+        const rowH = Math.max(...rowIds.map(id => METRICS[id].h));
+        const cy = yGreat + row * (rowH + sibGap);
+        let r = rightX;
+        for (let k = rowIds.length - 1; k >= 0; k--) {
+          const id = rowIds[k];
+          placePerson(id, r - METRICS[id].w / 2, cy);
+          r -= METRICS[id].w + sibGap;
+        }
+        row++;
+      }
+    }
+    const olsonR0 = Math.max(...OLSON_IDS.map(id => boxOf(id).x + boxOf(id).w));
     const maternalLeft = olsonR0 + SIDE_GAP;
 
     /* Maternal great-grandparents, left to right: Orbra+Dorothy, Merrill, William+Inez */
@@ -217,7 +257,7 @@
     resolveOverlaps();
 
     /* If overlap-resolution nudged anyone, keep the Olson side left of a clear gap. */
-    const olsonIds = ["leonard", "dorothys", "oliver", "pearl"];
+    const olsonIds = OLSON_IDS;
     const matIds = Object.keys(LAYOUT).filter(id => !olsonIds.includes(id) && !["daniel", "anna", "dennis", "dianna"].includes(id));
     const olsonR = Math.max(...olsonIds.map(id => boxOf(id).x + boxOf(id).w));
     const matL = Math.min(...matIds.map(id => boxOf(id).x));
@@ -599,6 +639,7 @@
     /* main limbs toward the two family regions */
     const olson = { x: midX("leonard", "dorothys"), y: LAYOUT.leonard.y + LAYOUT.leonard.h / 2 };
     const smith = { x: midX("oliver", "pearl"), y: LAYOUT.oliver.y + LAYOUT.oliver.h / 2 };
+    const oe = { x: midX("oscar", "edna"), y: LAYOUT.oscar.y + LAYOUT.oscar.h / 2 };
     const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
     const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
     const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };
@@ -613,6 +654,7 @@
       [`M${cx} ${parY} C${cx} ${parY - 20} ${LAYOUT.dianna.x} ${parY - 20} ${LAYOUT.dianna.x} ${LAYOUT.dianna.y + LAYOUT.dianna.h / 2}`, 7],
       [`M${LAYOUT.dennis.x} ${LAYOUT.dennis.y - LAYOUT.dennis.h / 2} C${LAYOUT.dennis.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${(LAYOUT.dennis.y + olson.y) / 2} ${olson.x} ${olson.y}`, 6],
       [`M${LAYOUT.dorothys.x} ${LAYOUT.dorothys.y - LAYOUT.dorothys.h / 2} C${LAYOUT.dorothys.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${smith.y}`, 5],
+      [`M${LAYOUT.leonard.x} ${LAYOUT.leonard.y - LAYOUT.leonard.h / 2} C${LAYOUT.leonard.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${oe.y}`, 5],
       [`M${LAYOUT.dianna.x} ${LAYOUT.dianna.y - LAYOUT.dianna.h / 2} C${LAYOUT.dianna.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${mat.y}`, 6],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + od.y) / 2} ${od.x} ${(mat.y + od.y) / 2} ${od.x} ${od.y}`, 5],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + wi.y) / 2} ${wi.x} ${(mat.y + wi.y) / 2} ${wi.x} ${wi.y}`, 5],
