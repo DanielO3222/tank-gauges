@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.7";
+  const APP_VERSION = "ft-v1.8";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -23,6 +23,8 @@
     ["leonard", "dorothys"],
     ["oscar", "edna"],
     ["magnus", "maria"],
+    ["ola", "hanna"],
+    ["bengt", "britta"],
     ["oliver", "pearl"],
     ["gordon", "amy"],
     ["orbra", "dorothy"],
@@ -40,6 +42,8 @@
     { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
     { child: "dorothys", parents: ["oliver", "pearl"], dashed: false },
     { child: "oscar", parents: ["magnus", "maria"], dashed: true },
+    { child: "magnus", parents: ["ola", "hanna"], dashed: true },
+    { child: "maria", parents: ["bengt", "britta"], dashed: true },
     { child: "leonard", parents: ["oscar", "edna"], dashed: false },
     { child: "dean", parents: ["oscar", "edna"], dashed: false },
     { child: "albert", parents: ["oscar", "edna"], dashed: false },
@@ -109,6 +113,7 @@
       if (note && !blob.includes(note.toLowerCase()) && !blob.includes("maiden")) parts.push(note);
     }
     if (p.likely && !parts.join(" ").toLowerCase().includes("likely")) parts.push("Likely");
+    if (p.possible && !p.likely && !parts.join(" ").toLowerCase().includes("possible")) parts.push("Possible");
     const out = [];
     parts.forEach((part, i) => {
       wrapLine(part, i === 0 ? 700 : 600, MAX_TEXT).forEach(ln => out.push(ln));
@@ -185,12 +190,23 @@
     const yDan = yPar + ROW;
 
     /* Olson side first so the maternal tree can keep a clear gap. */
-    const OLSON_IDS = ["magnus", "maria", "oscar", "edna", "oliver", "pearl", "leonard", "dorothys", "dean", "albert", "ruth", "charlotte", "bud"];
+    const OLSON_IDS = ["ola", "hanna", "bengt", "britta", "magnus", "maria", "oscar", "edna", "oliver", "pearl", "leonard", "dorothys", "dean", "albert", "ruth", "charlotte", "bud"];
     const olsonW = coupleSpan("leonard", "dorothys");
     const olsonLeft = PAD;
     placeCouple("leonard", "dorothys", olsonLeft + olsonW / 2, yGrand);
     placeCouple("oscar", "edna", LAYOUT.leonard.x, yGreat);
     placeCouple("magnus", "maria", LAYOUT.oscar.x, y2g);
+    placeCouple("ola", "hanna", LAYOUT.magnus.x, yJames);
+    placeCouple("bengt", "britta", LAYOUT.maria.x, yJames);
+    {
+      const oR = boxOf("hanna").x + boxOf("hanna").w;
+      const sL = boxOf("bengt").x;
+      if (sL - oR < MIN_GAP) {
+        const push = MIN_GAP - (sL - oR);
+        LAYOUT.bengt.x += push;
+        LAYOUT.britta.x += push;
+      }
+    }
     placeCouple("oliver", "pearl", LAYOUT.dorothys.x, yGreat);
     /* Keep Oscar/Edna and Oliver/Pearl from overlapping on the great-grandparent row. */
     {
@@ -412,7 +428,7 @@
       const photo = p.photo ? `<div class="frame"><img src="${p.photo}" alt="${esc(p.photoAlt || p.name)}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>
         ${p.photoCredit ? `<p class="credit">${esc(p.photoCredit)}</p>` : ""}` : "";
       const extra = p.extraPhoto ? `<div class="frame" style="max-width:100%"><img src="${p.extraPhoto}" alt="${esc(p.extraPhotoAlt || "")}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>` : "";
-      const badge = p.likely ? `<p class="pplace"><span class="badge">Likely</span></p>` : (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible / unconfirmed" : "Unconfirmed"}</span></p>` : "";
+      const badge = p.likely ? `<p class="pplace"><span class="badge">Likely</span></p>` : (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible" : "Unconfirmed"}</span></p>` : "";
       const obit = p.obituary ? `<a class="obit" href="${esc(p.obituary.href)}" target="_blank" rel="noopener">${esc(p.obituary.label || "Obituary")}</a>` : "";
       const grave = (!p.obituary && p.grave) ? `<a class="obit" href="${esc(p.grave.href)}" target="_blank" rel="noopener">${esc(p.grave.label || "Find a Grave")}</a>` : "";
       const service = p.service ? `<p class="service"><span class="svcstar" aria-hidden="true">★</span> ${esc(p.service)}</p>` : "";
@@ -645,6 +661,8 @@
     const smith = { x: midX("oliver", "pearl"), y: LAYOUT.oliver.y + LAYOUT.oliver.h / 2 };
     const oe = { x: midX("oscar", "edna"), y: LAYOUT.oscar.y + LAYOUT.oscar.h / 2 };
     const mm = { x: midX("magnus", "maria"), y: LAYOUT.magnus.y + LAYOUT.magnus.h / 2 };
+    const oh = { x: midX("ola", "hanna"), y: LAYOUT.ola.y + LAYOUT.ola.h / 2 };
+    const bb = { x: midX("bengt", "britta"), y: LAYOUT.bengt.y + LAYOUT.bengt.h / 2 };
     const mat = { x: midX("gordon", "amy"), y: LAYOUT.gordon.y + LAYOUT.gordon.h / 2 };
     const od = { x: midX("orbra", "dorothy"), y: LAYOUT.orbra.y + LAYOUT.orbra.h / 2 };
     const wi = { x: midX("williamy", "inez"), y: LAYOUT.williamy.y + LAYOUT.williamy.h / 2 };
@@ -661,6 +679,8 @@
       [`M${LAYOUT.dorothys.x} ${LAYOUT.dorothys.y - LAYOUT.dorothys.h / 2} C${LAYOUT.dorothys.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${(LAYOUT.dorothys.y + smith.y) / 2} ${smith.x} ${smith.y}`, 5],
       [`M${LAYOUT.leonard.x} ${LAYOUT.leonard.y - LAYOUT.leonard.h / 2} C${LAYOUT.leonard.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${(LAYOUT.leonard.y + oe.y) / 2} ${oe.x} ${oe.y}`, 5],
       [`M${LAYOUT.oscar.x} ${LAYOUT.oscar.y - LAYOUT.oscar.h / 2} C${LAYOUT.oscar.x} ${(LAYOUT.oscar.y + mm.y) / 2} ${mm.x} ${(LAYOUT.oscar.y + mm.y) / 2} ${mm.x} ${mm.y}`, 4],
+      [`M${LAYOUT.magnus.x} ${LAYOUT.magnus.y - LAYOUT.magnus.h / 2} C${LAYOUT.magnus.x} ${(LAYOUT.magnus.y + oh.y) / 2} ${oh.x} ${(LAYOUT.magnus.y + oh.y) / 2} ${oh.x} ${oh.y}`, 3.5],
+      [`M${LAYOUT.maria.x} ${LAYOUT.maria.y - LAYOUT.maria.h / 2} C${LAYOUT.maria.x} ${(LAYOUT.maria.y + bb.y) / 2} ${bb.x} ${(LAYOUT.maria.y + bb.y) / 2} ${bb.x} ${bb.y}`, 3.5],
       [`M${LAYOUT.dianna.x} ${LAYOUT.dianna.y - LAYOUT.dianna.h / 2} C${LAYOUT.dianna.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${(LAYOUT.dianna.y + mat.y) / 2} ${mat.x} ${mat.y}`, 6],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + od.y) / 2} ${od.x} ${(mat.y + od.y) / 2} ${od.x} ${od.y}`, 5],
       [`M${mat.x} ${mat.y - 20} C${mat.x} ${(mat.y + wi.y) / 2} ${wi.x} ${(mat.y + wi.y) / 2} ${wi.x} ${wi.y}`, 5],
