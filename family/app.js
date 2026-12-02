@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v1.8";
+  const APP_VERSION = "ft-v1.9";
   const FONT = `Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif`;
   const FONT_SIZE = 16;
   const COUPLE_GAP = 44;
@@ -41,7 +41,7 @@
     { child: "daniel", parents: ["dennis", "dianna"], dashed: false, noBar: true },
     { child: "dennis", parents: ["leonard", "dorothys"], dashed: false },
     { child: "dorothys", parents: ["oliver", "pearl"], dashed: false },
-    { child: "oscar", parents: ["magnus", "maria"], dashed: true },
+    { child: "oscar", parents: ["magnus", "maria"], dashed: false },
     { child: "magnus", parents: ["ola", "hanna"], dashed: true },
     { child: "maria", parents: ["bengt", "britta"], dashed: true },
     { child: "leonard", parents: ["oscar", "edna"], dashed: false },
@@ -112,8 +112,9 @@
       const blob = parts.join(" ").toLowerCase();
       if (note && !blob.includes(note.toLowerCase()) && !blob.includes("maiden")) parts.push(note);
     }
-    if (p.likely && !parts.join(" ").toLowerCase().includes("likely")) parts.push("Likely");
-    if (p.possible && !p.likely && !parts.join(" ").toLowerCase().includes("possible")) parts.push("Possible");
+    if (p.confirmed && !parts.join(" ").toLowerCase().includes("confirmed")) parts.push("Confirmed");
+    else if (p.likely && !parts.join(" ").toLowerCase().includes("likely")) parts.push("Likely");
+    if (p.possible && !p.likely && !p.confirmed && !parts.join(" ").toLowerCase().includes("possible")) parts.push("Possible");
     const out = [];
     parts.forEach((part, i) => {
       wrapLine(part, i === 0 ? 700 : 600, MAX_TEXT).forEach(ln => out.push(ln));
@@ -428,7 +429,7 @@
       const photo = p.photo ? `<div class="frame"><img src="${p.photo}" alt="${esc(p.photoAlt || p.name)}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>
         ${p.photoCredit ? `<p class="credit">${esc(p.photoCredit)}</p>` : ""}` : "";
       const extra = p.extraPhoto ? `<div class="frame" style="max-width:100%"><img src="${p.extraPhoto}" alt="${esc(p.extraPhotoAlt || "")}"><span class="filigreeB"></span><span class="filigreeBR"></span></div>` : "";
-      const badge = p.likely ? `<p class="pplace"><span class="badge">Likely</span></p>` : (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible" : "Unconfirmed"}</span></p>` : "";
+      const badge = p.confirmed ? `<p class="pplace"><span class="badge">Confirmed</span></p>` : p.likely ? `<p class="pplace"><span class="badge">Likely</span></p>` : (p.possible || p.unconfirmed) ? `<p class="pplace"><span class="badge">${p.possible ? "Possible" : "Unconfirmed"}</span></p>` : "";
       const obit = p.obituary ? `<a class="obit" href="${esc(p.obituary.href)}" target="_blank" rel="noopener">${esc(p.obituary.label || "Obituary")}</a>` : "";
       const grave = (!p.obituary && p.grave) ? `<a class="obit" href="${esc(p.grave.href)}" target="_blank" rel="noopener">${esc(p.grave.label || "Find a Grave")}</a>` : "";
       const service = p.service ? `<p class="service"><span class="svcstar" aria-hidden="true">★</span> ${esc(p.service)}</p>` : "";

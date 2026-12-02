@@ -140,12 +140,15 @@ window.FAMILY = {
       yearsNote: "Sources give his birthday as the 23rd, 26th, or 29th of February; all are likely. The death date is likely, from the Oak Creek Cemetery record in Raymond, Nebraska.",
       place: "Born in Grimeton parish, Halland (near Varberg), Sweden; died in Denver, Colorado",
       generation: 4,
-      story: "Father of Leonard Ernest Olson. He was born in February 1887 in Grimeton parish, Halland, near Varberg, Sweden. That birthplace is family-confirmed and matches the World War I draft index. In Sweden the name was spelled Olsson. He died in Denver, Colorado. The death date is likely, from the Oak Creek Cemetery record in Raymond, Nebraska.",
-      origin: "The Swedish spelling of the family name was Olsson.",
+      story: "Father of Leonard Ernest Olson. He was born in February 1887 in Grimeton parish, Halland, near Varberg, Sweden. The Swedish 1890 and 1900 censuses confirm him as Oskar Emil, born 1887 in Grimeton, living with his parents, Magnus Ernst Olsson and Maria Charlotta Bengtsdotter, on farm no. 15 in Grimeton. That birthplace also matches the World War I draft index and family memory. In Sweden the name was spelled Olsson. He died in Denver, Colorado. The death date is likely, from the Oak Creek Cemetery record in Raymond, Nebraska.",
+      origin: "The Swedish spelling of the family name was Olsson. The family lived on farm no. 15 in Grimeton, Halland.",
       parents: ["magnus", "maria"],
       spouse: ["edna"],
       children: ["dean", "albert", "leonard", "ruth", "charlotte", "bud"],
-      sources: []
+      sources: [
+        { label: "Swedish 1890 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_102540760" },
+        { label: "Swedish 1900 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_111197717" }
+      ]
     },
     edna: {
       id: "edna",
@@ -173,16 +176,19 @@ window.FAMILY = {
       aliases: ["Magnus Ernst Olsson", "Magnus Olsson", "Magnus Ernst Olson", "Magnus Olson"],
       role: "2nd great-grandfather",
       living: false,
-      likely: true,
-      years: "27 December 1853 – 20 October 1913",
-      yearsNote: "Dates and occupation are from a compiled tree, not church books. Likely married Maria Charlotta Bengtsdotter in Grimeton, Halland, Sweden, on 24 October 1876.",
-      place: "Born in Kvibille, Halland, Sweden. Blacksmith.",
+      confirmed: true,
+      years: "Likely 27 December 1853 – 20 October 1913",
+      yearsNote: "Confirmed as Oscar Emil's father by the Swedish 1890 and 1900 censuses, which give birth year 1853 in Kvibille and list him as a smith in the household at farm no. 15 in Grimeton, Halland. The exact day and the death date are likely; the census gives years only. Likely married Maria Charlotta Bengtsdotter in Grimeton on 24 October 1876.",
+      place: "Born in Kvibille, Halland, Sweden. Blacksmith. Lived on farm no. 15 in Grimeton, Halland.",
       generation: 5,
-      story: "Likely the father of Oscar Emil Olson (Olsson). He was a blacksmith, born 27 December 1853 in Kvibille, Halland, Sweden, and died 20 October 1913. These details come from a compiled tree, not church books.",
+      story: "Confirmed father of Oscar Emil Olson (Olsson). The Swedish 1890 and 1900 censuses (Riksarkivet Folkräkningar) show the household at Grimeton no. 15, Halland: Magnus Ernst Olsson (born 1853 in Kvibille, smith), Maria Charlotta Bengtsdotter (born 1855 in Grimeton), and their son Oskar Emil (born 1887 in Grimeton). The family lived on farm no. 15 in Grimeton.",
       parents: ["ola", "hanna"],
       spouse: ["maria"],
       children: ["oscar"],
-      sources: []
+      sources: [
+        { label: "Swedish 1890 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_102540760" },
+        { label: "Swedish 1900 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_111197717" }
+      ]
     },
     maria: {
       id: "maria",
@@ -191,16 +197,19 @@ window.FAMILY = {
       aliases: ["Maria Charlotta Bengtsdotter", "Maria Bengtsdotter", "Maria Charlotta Olsson", "Charlotta Bengtsdotter"],
       role: "2nd great-grandmother",
       living: false,
-      likely: true,
-      years: "14 December 1855 – 31 March 1939",
-      yearsNote: "Dates are from a compiled tree, not church books. Likely married Magnus Ernst Olsson in Grimeton, Halland, Sweden, on 24 October 1876. She is shown under her patronymic; a married name is not used.",
-      place: "Born in Grimeton, Halland, Sweden",
+      confirmed: true,
+      years: "Likely 14 December 1855 – 31 March 1939",
+      yearsNote: "Confirmed as Oscar Emil's mother by the Swedish 1890 and 1900 censuses, which give birth year 1855 in Grimeton and list her in the household at farm no. 15 in Grimeton, Halland. The exact day and the death date are likely; the census gives years only. Likely married Magnus Ernst Olsson in Grimeton on 24 October 1876. She is shown under her patronymic; a married name is not used.",
+      place: "Born in Grimeton, Halland, Sweden. Lived on farm no. 15 in Grimeton, Halland.",
       generation: 5,
-      story: "Likely the mother of Oscar Emil Olson (Olsson). She was born 14 December 1855 in Grimeton, Halland, Sweden, and died 31 March 1939. She keeps her patronymic, Bengtsdotter. These details come from a compiled tree, not church books.",
+      story: "Confirmed mother of Oscar Emil Olson (Olsson). The Swedish 1890 and 1900 censuses (Riksarkivet Folkräkningar) show the household at Grimeton no. 15, Halland, with her husband Magnus Ernst Olsson and their son Oskar Emil. The family lived on farm no. 15 in Grimeton. She keeps her patronymic, Bengtsdotter.",
       parents: ["bengt", "britta"],
       spouse: ["magnus"],
       children: ["oscar"],
-      sources: []
+      sources: [
+        { label: "Swedish 1890 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_102540760" },
+        { label: "Swedish 1900 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_111197717" }
+      ]
     },
     ola: {
       id: "ola",
