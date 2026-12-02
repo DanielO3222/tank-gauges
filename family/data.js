@@ -177,17 +177,18 @@ window.FAMILY = {
       role: "2nd great-grandfather",
       living: false,
       confirmed: true,
-      years: "Likely 27 December 1853 – 20 October 1913",
-      yearsNote: "Confirmed as Oscar Emil's father by the Swedish 1890 and 1900 censuses, which give birth year 1853 in Kvibille and list him as a smith in the household at farm no. 15 in Grimeton, Halland. The exact day and the death date are likely; the census gives years only. Likely married Maria Charlotta Bengtsdotter in Grimeton on 24 October 1876.",
+      years: "27 December 1853 – likely 20 October 1913",
+      yearsNote: "Confirmed as Oscar Emil's father by the Swedish 1890 and 1900 censuses, which give birth year 1853 in Kvibille and list him as a smith in the household at farm no. 15 in Grimeton, Halland. His 27 December 1853 birth date is supported by his baptism record (Kvibille kyrkoarkiv C I/3, Bild 86). The death date is still likely; the census gives years only. Likely married Maria Charlotta Bengtsdotter in Grimeton on 24 October 1876.",
       place: "Born in Kvibille, Halland, Sweden. Blacksmith. Lived on farm no. 15 in Grimeton, Halland.",
       generation: 5,
-      story: "Confirmed father of Oscar Emil Olson (Olsson). The Swedish 1890 and 1900 censuses (Riksarkivet Folkräkningar) show the household at Grimeton no. 15, Halland: Magnus Ernst Olsson (born 1853 in Kvibille, smith), Maria Charlotta Bengtsdotter (born 1855 in Grimeton), and their son Oskar Emil (born 1887 in Grimeton). The family lived on farm no. 15 in Grimeton.",
+      story: "Confirmed father of Oscar Emil Olson (Olsson). The Swedish 1890 and 1900 censuses (Riksarkivet Folkräkningar) show the household at Grimeton no. 15, Halland: Magnus Ernst Olsson (born 1853 in Kvibille, smith), Maria Charlotta Bengtsdotter (born 1855 in Grimeton), and their son Oskar Emil (born 1887 in Grimeton). The family lived on farm no. 15 in Grimeton. Magnus's baptism record in Kvibille supports the 27 December 1853 birth date and names his father as Ola Jonsson, a farmhand (ladugårdsdräng) at Dufsgården, Kvibille.",
       parents: ["ola", "hanna"],
       spouse: ["maria"],
       children: ["oscar"],
       sources: [
         { label: "Swedish 1890 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_102540760" },
-        { label: "Swedish 1900 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_111197717" }
+        { label: "Swedish 1900 census, Riksarkivet Folkräkningar (Grimeton no. 15)", href: "https://sok.riksarkivet.se/?postid=Folk_111197717" },
+        { label: "Baptism of Magnus Ernst Olsson, Kvibille kyrkoarkiv C I/3, Bild 86", href: "https://sok.riksarkivet.se/bildvisning/C0010932_00086" }
       ]
     },
     maria: {
@@ -218,34 +219,38 @@ window.FAMILY = {
       aliases: ["Ola Jonsson", "Ola Jonson"],
       role: "3rd great-grandfather",
       living: false,
-      possible: true,
-      years: "Born December 1821",
-      yearsNote: "Possible only. These details come from a compiled tree, not church books. Likely married Hanna Isaksdotter on 28 December 1849 in Tjörnarp.",
-      place: "Born in Äspinge, Skåne, Sweden",
+      confirmed: true,
+      years: "Born December 1821 (compiled tree, not confirmed)",
+      yearsNote: "Confirmed as Magnus Ernst Olsson's father by Magnus's baptism record in Kvibille. The baptism names him a farmhand (ladugårdsdräng) at Dufsgården, Kvibille. His own birth date and place (December 1821, Äspinge, Skåne) still come from a compiled tree and are not confirmed by this record.",
+      place: "Farmhand (ladugårdsdräng) at Dufsgården, Kvibille. A compiled tree gives a possible birth in Äspinge, Skåne, Sweden (not confirmed by this baptism).",
       generation: 6,
-      story: "Possible father of Magnus Ernst Olsson. These details come from a compiled tree, not church books.",
+      story: "Confirmed father of Magnus Ernst Olsson. Magnus's baptism record (Kvibille kyrkoarkiv C I/3, Bild 86) names Ola Jonsson, a farmhand (ladugårdsdräng) at Dufsgården, Kvibille.",
       parents: [],
       spouse: ["hanna"],
       children: ["magnus"],
-      sources: []
+      sources: [
+        { label: "Baptism of Magnus Ernst Olsson, Kvibille kyrkoarkiv C I/3, Bild 86", href: "https://sok.riksarkivet.se/bildvisning/C0010932_00086" }
+      ]
     },
     hanna: {
       id: "hanna",
-      name: "Hanna Isaksdotter",
-      short: "Hanna Isaksdotter",
-      aliases: ["Hanna Isaksdotter"],
+      name: "Hanna Walldotter",
+      short: "Hanna Walldotter",
+      aliases: ["Hanna Walldotter", "Hanna Isaksdotter"],
       role: "3rd great-grandmother",
       living: false,
       possible: true,
-      years: "Born 24 September 1825",
-      yearsNote: "Possible only. These details come from a compiled tree, not church books. Likely married Ola Jonsson on 28 December 1849 in Tjörnarp.",
-      place: "Born in Norra Mellby, Skåne, Sweden",
+      years: "",
+      yearsNote: "Possible only. Named as mother on Magnus Ernst Olsson's baptism in Kvibille, but the surname reading is uncertain (old handwriting).",
+      place: "",
       generation: 6,
-      story: "Possible mother of Magnus Ernst Olsson. These details come from a compiled tree, not church books.",
+      story: "Possible mother of Magnus Ernst Olsson. Magnus's baptism record (Kvibille kyrkoarkiv C I/3, Bild 86) appears to name Hanna Walldotter; the surname reading is uncertain (old handwriting).",
       parents: [],
       spouse: ["ola"],
       children: ["magnus"],
-      sources: []
+      sources: [
+        { label: "Baptism of Magnus Ernst Olsson, Kvibille kyrkoarkiv C I/3, Bild 86", href: "https://sok.riksarkivet.se/bildvisning/C0010932_00086" }
+      ]
     },
     bengt: {
       id: "bengt",
@@ -775,7 +780,7 @@ window.FAMILY = {
     { id: "great", title: "Great-grandparents", ids: ["oscar", "edna", "oliver", "pearl", "orbra", "dorothy", "williamy", "inez"] },
     { id: "olsonsibs", title: "Leonard's brothers and sisters", ids: ["dean", "albert", "ruth", "charlotte", "bud"] },
     { id: "second", title: "2nd great-grandparents", ids: ["magnus", "maria", "wmsledford", "sarahboyd", "fletcher", "lilian", "carl", "edith"] },
-    { id: "thirdsweden", title: "Earlier Swedish lines", ids: ["ola", "hanna", "bengt", "britta"], note: "Possible only. These details come from a compiled tree, not church books." },
+    { id: "thirdsweden", title: "Earlier Swedish lines", ids: ["ola", "hanna", "bengt", "britta"], note: "Ola Jonsson is confirmed as Magnus's father by Magnus's Kvibille baptism. Hanna Walldotter is named in that record, but the surname reading is uncertain (old handwriting), so she stays Possible. Bengt Andersson and Britta Christina Torbjörnsdotter stay Possible; those details come from a compiled tree, not church books." },
     { id: "earlier", title: "Earlier Ledfords", ids: ["jamesy", "bethena", "samuel", "martha", "earlier"], note: "These earlier generations are unconfirmed leads, except that a J. Y. Ledford of parental age is independently named in an 1890 Texas County marriage consent record." }
   ],
   stories: [
