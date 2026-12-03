@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.4";
+  const APP_VERSION = "ft-v2.5";
   const DAD_LINE = "#2d8ec0";
   const BOX_W = 180;
   const BOX_H = 102;
@@ -74,6 +74,8 @@
     const lines = Math.max(1, Math.ceil(name.length / cpl));
     if (lines > 2) h += (lines - 2) * (compact ? 14 : 16);
     if (!compact) h = Math.max(h, boxH(p));
+    /* Reserve a top strip so the flag chip sits above the name, never over it. */
+    if (birthplaceOf(p)) h += compact ? 32 : 24;
     return { w, h, compact };
   }
 
@@ -439,7 +441,7 @@
     const bdg = badge ? `<span class="badge">${esc(badge.label)}</span>` : "";
     const ring = badge ? badge.cls : "";
     const dt = shortDates(p);
-    return `<div class="box ${col} ${ring}${b.compact ? " compact" : ""}" id="pl-${b.id}" data-id="${b.id}" data-depth="${b.g}" data-slot="${b.slot}" role="button" tabindex="0" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">
+    return `<div class="box ${col} ${ring}${b.compact ? " compact" : ""}${bp ? " has-flag" : ""}" id="pl-${b.id}" data-id="${b.id}" data-depth="${b.g}" data-slot="${b.slot}" role="button" tabindex="0" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">
       ${more}${flag}
       <div class="nm">${esc(p.name)}</div>
       ${dt ? `<div class="dt">${esc(dt)}</div>` : ""}
