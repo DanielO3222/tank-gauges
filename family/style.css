@@ -271,3 +271,24 @@ body.panel-open #panel { transform: translateY(0); }
 /* Pills are unreadable at Fit scale and steal taps from tiny boxes. */
 #treeWorld .morepill { visibility: hidden; pointer-events: none; }
 #treeWorld.zoomed .morepill { visibility: visible; pointer-events: auto; }
+
+.box.compact { padding: 7px 6px 6px; border-radius: 14px; }
+.box.compact .nm { font-size: 13px; }
+.box.compact .dt { font-size: 11px; margin-top: 3px; }
+.box.compact .badge { font-size: 9px; margin-top: 3px; }
+.box.compact .flag { top: 3px; left: 3px; font-size: 14px; min-width: 24px; min-height: 24px; }
+.unkbox {
+  position: absolute;
+  border-radius: 10px;
+  padding: 4px 6px;
+  text-align: center;
+  color: #8b97a8;
+  background: rgba(255,255,255,.35);
+  border: 1.5px dashed #b7c0cc;
+  box-shadow: none;
+  cursor: default;
+  user-select: none;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.unkbox .nm { font-weight: 650; font-size: 10px; letter-spacing: .04em; text-transform: lowercase; }
