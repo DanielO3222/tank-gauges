@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.1";
+  const APP_VERSION = "ft-v2.2";
   const BOX_W = 180;
   const BOX_H = 102;
   const VGAP = 58;
@@ -18,6 +18,7 @@
   let TREE_BOX = { x: 0, y: 0, w: 1, h: 1 };
   const DAD = new Set();
   const MOM = new Set();
+  const ANNA = new Set();
 
   const app = document.getElementById("app");
   let mode = "tree";
@@ -84,13 +85,15 @@
 
   function colorOf(id) {
     if (id === "daniel") return "center";
-    if (id === "anna") return "anna";
+    if (id === "anna" || ANNA.has(id)) return "anna";
     if (DAD.has(id)) return "dad";
     if (MOM.has(id)) return "mom";
     return "dad";
   }
   function badgeOf(p) {
-    if (!p || p.living) return null;
+    if (!p) return null;
+    if (p.familyReported) return { cls: "reported", label: "Family-reported (from Daniel)" };
+    if (p.living) return null;
     if (p.confirmed) return { cls: "ok", label: "Confirmed" };
     if (p.possible || p.unconfirmed) return { cls: "maybe", label: p.possible ? "Possible" : "Unconfirmed" };
     if (p.likely || /likely/i.test(p.years || "")) return { cls: "likely", label: "Likely dates" };
@@ -159,8 +162,12 @@
     UNK = [];
     DAD.clear();
     MOM.clear();
+    ANNA.clear();
     collectSide("dennis", DAD);
     collectSide("dianna", MOM);
+    collectSide("restituto", ANNA);
+    collectSide("cristina", ANNA);
+    ANNA.add("anna");
 
     const ROW = BOX_H + 20 + VGAP;
     let maxG = 0;
@@ -216,22 +223,45 @@
     LAYOUT.anna = { id: "anna", x: danCx0 - ah.w / 2, y: annaY + (BOX_H + 16 - ah.h), w: ah.w, h: ah.h, cx: danCx0, cy: 0, g: -1, slot: 0, compact: false };
     LAYOUT.anna.cy = LAYOUT.anna.y + ah.h / 2;
 
-    /* Anna's placeholders: the same binary, equal-offset rule, centered under Daniel. */
-    const phW = BOX_W, phH = 86, phGap = 16, phU = phW + phGap;
-    const phRow1 = annaY + ROW;
-    const phRow2 = phRow1 + ROW;
-    function addPh(id, label, d, i, y) {
+    /* Anna's family downward: same equal-offset rule, 3 gens so great-grandparents fit.
+       Upward pedigree UNIT/spacing is unchanged. */
+    const leafU = 164;
+    const downMax = 3;
+    const phW = BOX_W, phH = 86;
+    function annaSlotCx(d, i) {
+      const pitch = leafU * (1 << (downMax - d));
       const n = 1 << d;
-      const pitch = phU * (1 << (2 - d));
-      const cx = danCx0 + (i - (n - 1) / 2) * pitch;
+      return danCx0 + (i - (n - 1) / 2) * pitch;
+    }
+    function yDown(d) { return annaY + d * ROW; }
+    function putAnna(id, d, i) {
+      const p = P[id];
+      const sz = boxWH(p, d >= 3 ? 4 : 0);
+      const cx = annaSlotCx(d, i);
+      const y = yDown(d) + (BOX_H + 16 - sz.h);
+      LAYOUT[id] = { id, x: cx - sz.w / 2, y, w: sz.w, h: sz.h, cx, cy: y + sz.h / 2, g: -1 - d, slot: i, compact: sz.compact };
+    }
+    function addPh(id, label, d, i) {
+      const cx = annaSlotCx(d, i);
+      const y = yDown(d) + (BOX_H + 16 - phH);
       PH.push({ id, label, x: cx - phW / 2, y, w: phW, h: phH, cx, cy: y + phH / 2, g: -1 - d, slot: i });
     }
-    addPh("ph-anna-dad", "Anna's dad", 1, 0, phRow1);
-    addPh("ph-anna-mom", "Anna's mom", 1, 1, phRow1);
-    addPh("ph-anna-dad-f", "Anna's dad's father", 2, 0, phRow2);
-    addPh("ph-anna-dad-m", "Anna's dad's mother", 2, 1, phRow2);
-    addPh("ph-anna-mom-f", "Anna's mom's father", 2, 2, phRow2);
-    addPh("ph-anna-mom-m", "Anna's mom's mother", 2, 3, phRow2);
+    putAnna("restituto", 1, 0);
+    putAnna("cristina", 1, 1);
+    addPh("ph-anna-dad-f", "Anna's dad's father", 2, 0);
+    addPh("ph-anna-dad-m", "Anna's dad's mother", 2, 1);
+    putAnna("jesus", 2, 2);
+    putAnna("lydia", 2, 3);
+    putAnna("francisco", 3, 4);
+    /* Jesus's mother is unknown — faint dashed box, keeps the mirror. */
+    (function () {
+      const w = 88, h = 36, d = 3, slot = 5;
+      const cx = annaSlotCx(d, slot);
+      const y = yDown(d) + (BOX_H + 16 - h);
+      UNK.push({ id: "unk-jesus-mother", childId: "jesus", label: "unknown", x: cx - w / 2, y, w, h, cx, cy: y + h / 2, g: -1 - d, slot });
+    })();
+    putAnna("quirico", 3, 6);
+    putAnna("paula", 3, 7);
 
     let minX = originX, minY = PAD, maxX = originX + totalW, maxY = -1e9;
     function acc(b) {
@@ -303,7 +333,7 @@
     });
     Object.keys(LAYOUT).forEach(id => {
       if (!parentsOf(id).length) return;
-      if (id === "daniel") return;
+      if (id === "daniel" || id === "anna" || ANNA.has(id)) return;
       const pars = parentsOf(id);
       /* Use the child's side color; dash if all listed parents are possible, or parentsUnconfirmed. */
       const p = P[id];
@@ -320,31 +350,41 @@
       svg += `<path d="M${dia.cx} ${yBar} H${dan.cx}" stroke="#12924F" stroke-width="2.6"/>`;
       svg += `<path d="M${dan.cx} ${yBar} V${dan.y}" stroke="#C58A0C" stroke-width="2.6"/>`;
     }
-    /* Daniel to Anna (married) and Anna to placeholders. */
+    /* Daniel to Anna (married), then Anna's family downward. */
     const anna = LAYOUT.anna;
-    const phDad = PH.find(x => x.id === "ph-anna-dad");
-    const phMom = PH.find(x => x.id === "ph-anna-mom");
     if (dan && anna) {
       const yM = dan.y + dan.h + 18;
       svg += `<path d="M${dan.cx} ${dan.y + dan.h} V${yM} H${anna.cx} V${anna.y}" stroke="#E11D70" stroke-width="2.4"/>`;
     }
-    if (anna && phDad && phMom) {
-      const yBar = anna.y + anna.h + (phDad.y - (anna.y + anna.h)) * 0.45;
-      svg += `<path d="M${anna.cx} ${anna.y + anna.h} V${yBar}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${phDad.cx} ${yBar} H${phMom.cx}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${phDad.cx} ${yBar} V${phDad.y}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${phMom.cx} ${yBar} V${phMom.y}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
+    function boxBy(id) {
+      return LAYOUT[id] || PH.find(x => x.id === id) || UNK.find(x => x.id === id);
     }
-    const byId = Object.fromEntries(PH.map(x => [x.id, x]));
-    [["ph-anna-dad", "ph-anna-dad-f", "ph-anna-dad-m"], ["ph-anna-mom", "ph-anna-mom-f", "ph-anna-mom-m"]].forEach(trio => {
-      const ch = byId[trio[0]], a = byId[trio[1]], b = byId[trio[2]];
-      if (!ch || !a || !b) return;
-      const yBar = ch.y + ch.h + (a.y - (ch.y + ch.h)) * 0.45;
-      svg += `<path d="M${ch.cx} ${ch.y + ch.h} V${yBar}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${a.cx} ${yBar} H${b.cx}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${a.cx} ${yBar} V${a.y}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-      svg += `<path d="M${b.cx} ${yBar} V${b.y}" stroke="#7F43D0" stroke-width="2.2" stroke-dasharray="6 5"/>`;
-    });
+    function downConnect(childId, parentIds, dashed) {
+      const c = boxBy(childId);
+      const pboxes = parentIds.map(boxBy).filter(Boolean);
+      if (!c || pboxes.length < 1) return "";
+      const dash = dashed ? ` stroke-dasharray="6 5"` : "";
+      const color = "#7F43D0";
+      const childBot = c.y + c.h;
+      const parentTop = Math.min(...pboxes.map(b => b.y));
+      const yBar = childBot + (parentTop - childBot) * 0.45;
+      let d = `<path d="M${c.cx} ${childBot} V${yBar}" stroke="${color}" stroke-width="2.2"${dash}/>`;
+      if (pboxes.length === 1) {
+        d += `<path d="M${c.cx} ${yBar} H${pboxes[0].cx} V${pboxes[0].y}" stroke="${color}" stroke-width="2.2"${dash}/>`;
+      } else {
+        const xs = pboxes.map(b => b.cx);
+        d += `<path d="M${Math.min(...xs)} ${yBar} H${Math.max(...xs)}" stroke="${color}" stroke-width="2.2"${dash}/>`;
+        pboxes.forEach(b => {
+          d += `<path d="M${b.cx} ${yBar} V${b.y}" stroke="${color}" stroke-width="2.2"${dash}/>`;
+        });
+      }
+      return d;
+    }
+    svg += downConnect("anna", ["restituto", "cristina"], false);
+    svg += downConnect("restituto", ["ph-anna-dad-f", "ph-anna-dad-m"], true);
+    svg += downConnect("cristina", ["jesus", "lydia"], false);
+    svg += downConnect("jesus", ["francisco", "unk-jesus-mother"], false);
+    svg += downConnect("lydia", ["quirico", "paula"], false);
     return svg;
   }
 
@@ -842,11 +882,16 @@
     const badge = badgeOf(p);
     const bp = birthplaceOf(p);
     const { brothers, sisters } = sibsOf(id);
-    const birth = (!p.living && bp) ? `<p class="pbirth" id="pBirth">${esc(bp.flag)} ${esc(bp.text)}</p>` : "";
+    const reported = p.familyReported ? `<p class="credit" id="familyReported">Family-reported (from Daniel)</p>` : "";
+    const birth = p.living ? "" : (p.birthplaceLabel
+      ? `<p class="pbirth" id="pBirth">Birthplace: ${esc(p.birthplaceLabel)}</p>`
+      : (bp ? `<p class="pbirth" id="pBirth">${esc(bp.flag)} ${esc(bp.text)}</p>` : ""));
+    const notes = (!p.living && p.notes) ? `<p class="notes">${esc(p.notes)}</p>` : "";
     let body;
     if (p.living) {
       body = `
         ${p.maidenNote ? `<p>${esc(p.maidenNote)}</p>` : ""}
+        ${reported}
         <p class="livingNote">Living. Named only.</p>
         ${sibBlock("Brothers", "brothers", brothers)}
         ${sibBlock("Sisters", "sisters", sisters)}
@@ -863,6 +908,8 @@
       const src = (p.sources && p.sources.length) ? `<div class="clbl">Sources</div><ul class="src">${p.sources.map(s => `<li><a href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a></li>`).join("")}</ul>` : "";
       body = `
         ${photo}
+        ${reported}
+        ${notes}
         ${p.yearsNote ? `<p class="credit">${esc(p.yearsNote)}</p>` : ""}
         ${p.place ? `<p>${esc(p.place)}</p>` : ""}
         ${service}

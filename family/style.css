@@ -292,3 +292,6 @@ body.panel-open #panel { transform: translateY(0); }
   pointer-events: none;
 }
 .unkbox .nm { font-weight: 650; font-size: 10px; letter-spacing: .04em; text-transform: lowercase; }
+.box.reported { box-shadow: var(--shadow), 0 0 0 3px #7F43D0; }
+.box.reported .badge, .pdates .badge { background: rgba(127,67,208,.2); }
+.notes { font-weight: 650; margin: 0 0 10px; }
