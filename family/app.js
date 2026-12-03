@@ -3,7 +3,8 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.3";
+  const APP_VERSION = "ft-v2.4";
+  const DAD_LINE = "#2d8ec0";
   const BOX_W = 180;
   const BOX_H = 102;
   const VGAP = 58;
@@ -299,9 +300,9 @@
   }
 
   function sideColor(id) {
-    if (DAD.has(id)) return "#1763D1";
+    if (DAD.has(id)) return DAD_LINE;
     if (MOM.has(id)) return "#12924F";
-    return "#1763D1";
+    return DAD_LINE;
   }
   function elbowPath(x1, y1, x2, y2) {
     const mid = (y1 + y2) / 2;
@@ -363,9 +364,9 @@
     const dan = LAYOUT.daniel, den = LAYOUT.dennis, dia = LAYOUT.dianna;
     if (dan && den && dia) {
       const yBar = Math.max(den.y + den.h, dia.y + dia.h) + (dan.y - Math.max(den.y + den.h, dia.y + dia.h)) * 0.45;
-      svg += `<path d="M${den.cx} ${den.y + den.h} V${yBar}" stroke="#1763D1" stroke-width="2.6"/>`;
+      svg += `<path d="M${den.cx} ${den.y + den.h} V${yBar}" stroke="${DAD_LINE}" stroke-width="2.6"/>`;
       svg += `<path d="M${dia.cx} ${dia.y + dia.h} V${yBar}" stroke="#12924F" stroke-width="2.6"/>`;
-      svg += `<path d="M${den.cx} ${yBar} H${dan.cx}" stroke="#1763D1" stroke-width="2.6"/>`;
+      svg += `<path d="M${den.cx} ${yBar} H${dan.cx}" stroke="${DAD_LINE}" stroke-width="2.6"/>`;
       svg += `<path d="M${dia.cx} ${yBar} H${dan.cx}" stroke="#12924F" stroke-width="2.6"/>`;
       svg += `<path d="M${dan.cx} ${yBar} V${dan.y}" stroke="#C58A0C" stroke-width="2.6"/>`;
     }

@@ -4,8 +4,11 @@
   --muted: #5b6b80;
   --paper: #eef3f9;
   --card: #ffffff;
-  --dad: #1763D1;
-  --dad2: #0E4AA8;
+  --dad: #9fd3f5;
+  --dad2: #bfe3fb;
+  --dad-line: #2d8ec0;
+  --dad-ink: #10223f;
+  --link: #1763D1;
   --mom: #12924F;
   --mom2: #0B6B38;
   --gold: #F2B01E;
@@ -55,7 +58,7 @@ body { overflow: hidden; }
   font-weight: 800; font-size: 13px; letter-spacing: .04em; color: #fff;
   box-shadow: 0 2px 0 rgba(0,0,0,.2);
 }
-.sidebtn.dad { background: var(--dad); }
+.sidebtn.dad { background: linear-gradient(180deg, var(--dad2), var(--dad)); color: var(--dad-ink); }
 .sidebtn.mom { background: var(--mom); }
 .subbar {
   display: flex; align-items: center; gap: 8px;
@@ -105,7 +108,16 @@ body { overflow: hidden; }
   text-transform: uppercase; padding: 2px 7px; border-radius: 999px;
   background: rgba(255,255,255,.2);
 }
-.box.dad { background: linear-gradient(180deg, var(--dad), var(--dad2)); }
+.box.dad {
+  background: linear-gradient(180deg, var(--dad2), var(--dad));
+  color: var(--dad-ink);
+  border-color: rgba(16,34,63,.22);
+}
+.box.dad .badge { background: rgba(16,34,63,.1); color: var(--dad-ink); }
+.box.dad.ok .badge { background: #d8f0e1; color: #146534; }
+.box.dad.likely .badge { background: #f8ecd0; color: #8a6408; }
+.box.dad.maybe .badge { background: #fde8cc; color: #9a4d08; }
+.box.dad.reported .badge { background: #eadcf8; color: #4B1F8A; }
 .box.mom { background: linear-gradient(180deg, var(--mom), var(--mom2)); }
 .box.center { background: linear-gradient(180deg, var(--gold), #e09a12); color: #2a1e00; border-color: rgba(255,255,255,.4); }
 .box.anna { background: linear-gradient(180deg, var(--anna), var(--anna2)); }
@@ -128,9 +140,9 @@ body { overflow: hidden; }
 }
 .flag {
   position: absolute; top: 6px; left: 7px;
-  border: 0; background: transparent; padding: 0; font-size: 16px; line-height: 1;
+  border: 1px solid rgba(0,0,0,.35); background: #fff;
+  border-radius: 6px; padding: 1px 2px; font-size: 16px; line-height: 1;
   cursor: pointer; min-width: 28px; min-height: 28px; display: grid; place-items: center;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,.3));
 }
 .flag-pop {
   position: absolute; z-index: 20;
@@ -205,7 +217,9 @@ body.panel-open #panel { transform: translateY(0); }
 .phead {
   padding: 8px 16px 14px; color: #fff; position: relative;
 }
-.phead.dad { background: linear-gradient(180deg, var(--dad), var(--dad2)); }
+.phead.dad { background: linear-gradient(180deg, var(--dad2), var(--dad)); color: var(--dad-ink); }
+.phead.dad .x { background: rgba(16,34,63,.1); }
+.phead.dad .pdates .badge { background: rgba(16,34,63,.1); color: inherit; }
 .phead.mom { background: linear-gradient(180deg, var(--mom), var(--mom2)); }
 .phead.center { background: linear-gradient(180deg, var(--gold), #e09a12); color: #2a1e00; }
 .phead.anna { background: linear-gradient(180deg, var(--anna), var(--anna2)); }
@@ -224,7 +238,7 @@ body.panel-open #panel { transform: translateY(0); }
 .cap, .credit { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
 .story p, .pbody p { margin: 0 0 10px; }
 .service, .grave, .obit { display: block; margin: 0 0 10px; font-weight: 700; }
-.obit a, .src a, .pbody a { color: var(--dad); }
+.obit a, .src a, .pbody a { color: var(--link); }
 .acc { border: 1px solid #e5eaf1; border-radius: 14px; margin: 0 0 10px; overflow: hidden; background: #f8fafc; }
 .acc > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
