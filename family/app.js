@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.5";
+  const APP_VERSION = "ft-v2.6";
   const DAD_LINE = "#2d8ec0";
   const BOX_W = 180;
   const BOX_H = 102;
@@ -475,11 +475,6 @@
     zoomBound = false;
     bindZoom();
     stage.querySelectorAll(".box").forEach(el => {
-      el.addEventListener("click", ev => {
-        if (ev.target.closest(".flag") || ev.target.closest(".morepill")) return;
-        if (dragged()) return;
-        goPerson(el.dataset.id);
-      });
       el.addEventListener("keydown", ev => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); goPerson(el.dataset.id); }
       });
@@ -489,19 +484,21 @@
         ev.preventDefault();
         ev.stopPropagation();
         if (dragged()) return;
+        if (performance.now() - lastTapAt < 400) return;
+        lastTapAt = performance.now();
         showFlagTip(btn, btn.dataset.country);
       });
-      btn.addEventListener("pointerdown", ev => ev.stopPropagation());
     });
     stage.querySelectorAll(".morepill").forEach(btn => {
       btn.addEventListener("click", ev => {
         ev.preventDefault();
         ev.stopPropagation();
         if (dragged()) return;
+        if (performance.now() - lastTapAt < 400) return;
+        lastTapAt = performance.now();
         const id = btn.dataset.more;
         zoomToIds([id, ...allAncestors(id)], 36);
       });
-      btn.addEventListener("pointerdown", ev => ev.stopPropagation());
     });
     requestAnimationFrame(() => fitFull());
   }
@@ -511,8 +508,58 @@
   let vel = { x: 0, y: 0 }, gesturing = false;
   const pointers = new Map();
   let moved = 0, startCam = null, startMid = null, startDist = null;
-  let lastPan = null, lastPanT = 0, downTarget = null;
-  function dragged() { return moved > 8; }
+  let lastPan = null, lastPanT = 0, tapStart = null;
+  let lastTapAt = 0, ignoreScrimUntil = 0;
+  const TAP_MOVE = 8, TAP_DEBOUNCE = 280, SCRIM_GRACE = 300;
+  function dragged() { return moved > TAP_MOVE; }
+  function rememberTap() {
+    lastTapAt = performance.now();
+    ignoreScrimUntil = lastTapAt + SCRIM_GRACE;
+  }
+  function rectContains(el, cx, cy, slop) {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const s = slop == null ? 0.5 : slop;
+    return cx >= r.left - s && cx <= r.right + s && cy >= r.top - s && cy <= r.bottom + s;
+  }
+  function flagAt(cx, cy) {
+    const flags = document.querySelectorAll("#treeWorld .box .flag");
+    for (const f of flags) if (rectContains(f, cx, cy, 0.5)) return f;
+    return null;
+  }
+  function morepillAt(cx, cy) {
+    if (!treeWorldEl || !treeWorldEl.classList.contains("zoomed")) return null;
+    const pills = document.querySelectorAll("#treeWorld .morepill");
+    for (const p of pills) if (rectContains(p, cx, cy, 0.5)) return p;
+    return null;
+  }
+  function handleStageTap(start, ev) {
+    if (performance.now() - lastTapAt < TAP_DEBOUNCE) return;
+    const cx = start && start.clientX, cy = start && start.clientY;
+    if (cx == null || cy == null) return;
+    const flag = flagAt(cx, cy);
+    if (flag) {
+      rememberTap();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      showFlagTip(flag, flag.dataset.country);
+      return;
+    }
+    const pill = morepillAt(cx, cy);
+    if (pill && pill.dataset.more) {
+      rememberTap();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      zoomToIds([pill.dataset.more, ...allAncestors(pill.dataset.more)], 36);
+      return;
+    }
+    const hit = document.elementFromPoint(cx, cy);
+    const box = (hit && hit.closest && hit.closest(".box")) ||
+                (start.target && start.target.closest && start.target.closest(".box"));
+    if (box && box.dataset.id) {
+      rememberTap();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      goPerson(box.dataset.id);
+    }
+  }
   function stageSize() {
     return { w: stageEl.clientWidth, h: Math.max(1, stageEl.clientHeight - LEGEND_H) };
   }
@@ -644,25 +691,30 @@
       hideFlagTip();
       stopInertia();
       stageEl.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, pt(e));
-      moved = 0;
-      downTarget = e.target;
-      startCam = { ...cam };
-      lastPan = pt(e);
-      lastPanT = performance.now();
-      vel.x = vel.y = 0;
-      const md = midDist();
-      if (md) { startMid = md.mid; startDist = md.dist; setMoving(true); }
-      else { startMid = pt(e); startDist = null; }
+      const p = pt(e);
+      pointers.set(e.pointerId, p);
+      if (pointers.size === 1) {
+        moved = 0;
+        tapStart = { x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY, target: e.target };
+        startCam = { ...cam };
+        lastPan = p;
+        lastPanT = performance.now();
+        vel.x = vel.y = 0;
+        startMid = p;
+        startDist = null;
+      } else {
+        tapStart = null;
+        moved = TAP_MOVE + 1;
+        const md = midDist();
+        if (md) { startMid = md.mid; startDist = md.dist; startCam = { ...cam }; setMoving(true); }
+      }
     });
     stageEl.addEventListener("pointermove", e => {
       if (!pointers.has(e.pointerId)) return;
       const p = pt(e);
-      const prev = pointers.get(e.pointerId);
-      moved += Math.hypot(p.x - prev.x, p.y - prev.y);
       pointers.set(e.pointerId, p);
-      if (moved > 8 && !gesturing) setMoving(true);
       if (pointers.size === 2) {
+        tapStart = null;
         const md = midDist();
         if (!md) return;
         if (!startDist) { startDist = md.dist; startMid = md.mid; startCam = { ...cam }; return; }
@@ -677,23 +729,28 @@
         cam.ty = md.mid.y - ns * (wpt.y - TREE_BOX.y);
         clampCam();
         applyCam();
-      } else if (pointers.size === 1 && startMid) {
-        const q = pt(e);
+        return;
+      }
+      if (pointers.size === 1 && startMid && startCam) {
+        if (tapStart) moved = Math.hypot(p.x - tapStart.x, p.y - tapStart.y);
+        if (moved <= TAP_MOVE) return;
+        if (!gesturing) setMoving(true);
         const now = performance.now();
-        cam.tx = startCam.tx + (q.x - startMid.x);
-        cam.ty = startCam.ty + (q.y - startMid.y);
+        cam.tx = startCam.tx + (p.x - startMid.x);
+        cam.ty = startCam.ty + (p.y - startMid.y);
         const dt = now - lastPanT;
         if (dt > 0 && lastPan) {
-          vel.x = (q.x - lastPan.x) / dt;
-          vel.y = (q.y - lastPan.y) / dt;
+          vel.x = (p.x - lastPan.x) / dt;
+          vel.y = (p.y - lastPan.y) / dt;
         }
-        lastPan = q;
+        lastPan = p;
         lastPanT = now;
         applyCam();
       }
     });
     const up = e => {
       pointers.delete(e.pointerId);
+      const cancelled = e.type === "pointercancel";
       if (pointers.size === 1) {
         const remaining = [...pointers.values()][0];
         startCam = { ...cam };
@@ -702,24 +759,20 @@
         lastPan = remaining;
         lastPanT = performance.now();
         vel.x = vel.y = 0;
+        tapStart = null;
+        moved = TAP_MOVE + 1;
         return;
       }
       startDist = null;
       if (pointers.size === 0) {
-        const target = downTarget;
-        downTarget = null;
-        if (moved > 8 && Math.hypot(vel.x, vel.y) > 0.15) {
+        const start = tapStart;
+        tapStart = null;
+        if (!cancelled && moved > TAP_MOVE && Math.hypot(vel.x, vel.y) > 0.15) {
           lastPanT = performance.now();
           inertiaRaf = requestAnimationFrame(coast);
         } else {
           setMoving(false);
-          if (moved <= 8 && target && target.closest) {
-            if (target.closest(".flag") || target.closest(".morepill")) { /* handled on click */ }
-            else {
-              const box = target.closest(".box");
-              if (box && box.dataset.id) goPerson(box.dataset.id);
-            }
-          }
+          if (!cancelled && moved <= TAP_MOVE && start) handleStageTap(start, e);
         }
       }
     };
@@ -871,7 +924,21 @@
       const scrim = document.createElement("div");
       scrim.id = "scrim";
       document.body.appendChild(scrim);
-      scrim.addEventListener("click", () => closePanel());
+      const maybeCloseScrim = ev => {
+        if (ev) { ev.stopPropagation(); }
+        if (performance.now() < ignoreScrimUntil) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          return;
+        }
+        closePanel();
+      };
+      scrim.addEventListener("click", maybeCloseScrim);
+      scrim.addEventListener("pointerup", ev => {
+        if (performance.now() < ignoreScrimUntil) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      });
     }
     if (!$("panel")) {
       const panel = document.createElement("div");

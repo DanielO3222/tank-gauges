@@ -102,6 +102,7 @@ body { overflow: hidden; }
   border: 2px solid rgba(255,255,255,.18);
 }
 .box .nm { font-weight: 800; font-size: 15px; line-height: 1.15; letter-spacing: .01em; }
+.box .nm, .box .dt, .box .badge { pointer-events: none; }
 .box .dt { margin-top: 4px; font-size: 12px; font-weight: 600; opacity: .92; }
 .box .badge {
   margin-top: 5px; font-size: 10px; font-weight: 800; letter-spacing: .04em;
@@ -145,6 +146,7 @@ body { overflow: hidden; }
   border: 1px solid rgba(0,0,0,.35); background: #fff;
   border-radius: 6px; padding: 1px 2px; font-size: 16px; line-height: 1;
   cursor: pointer; min-width: 28px; min-height: 28px; display: grid; place-items: center;
+  pointer-events: none;
 }
 .flag-pop {
   position: absolute; z-index: 20;
