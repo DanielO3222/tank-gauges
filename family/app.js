@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.2";
+  const APP_VERSION = "ft-v2.3";
   const BOX_W = 180;
   const BOX_H = 102;
   const VGAP = 58;
@@ -170,100 +170,119 @@
     ANNA.add("anna");
 
     const ROW = BOX_H + 20 + VGAP;
+    const GAP = HGAP;
     let maxG = 0;
     (function walk(id, g) {
       maxG = Math.max(maxG, g);
       parentsOf(id).forEach(pid => walk(pid, g + 1));
     })("daniel", 0);
 
-    /* Fixed slot pitch at the deepest generation. Width halves each generation down. */
-    const UNIT = 160;
-    const totalW = (1 << maxG) * UNIT;
-    const originX = PAD;
-    const danCx0 = originX + totalW / 2;
+    /* Compact Reingold–Tilford tidy layout. Each subtree is only as wide as
+       its real people plus any single placeholder, with a consistent gap.
+       Every couple is centered over the child (equal left/right offsets).
+       If one of Daniel's sides is wider, he stays centered between Dennis
+       and Dianna and that side extends — the narrow side is not padded. */
     const yOf = g => PAD + 20 + (maxG - g) * ROW;
+    const phW = BOX_W, phH = 86;
+    const unkW = 88, unkH = 36;
 
-    function cxOf(d, i) {
-      const pitch = UNIT * (1 << (maxG - d));
-      const n = 1 << d;
-      return danCx0 + (i - (n - 1) / 2) * pitch;
-    }
-    function putPerson(id, g, slot) {
-      const p = P[id];
-      const sz = boxWH(p, g);
-      const cx = cxOf(g, slot);
-      const y = yOf(g) + (BOX_H + 16 - sz.h);
-      LAYOUT[id] = { id, x: cx - sz.w / 2, y, w: sz.w, h: sz.h, cx, cy: y + sz.h / 2, g, slot, compact: sz.compact };
-    }
-    function putUnk(childId, g, slot, childCx) {
-      const w = 88, h = 36;
-      const cx = cxOf(g, slot);
-      const y = yOf(g) + (BOX_H + 16 - h);
-      UNK.push({ id: "unk-" + childId + "-" + slot, childId, label: "unknown", x: cx - w / 2, y, w, h, cx, cy: y + h / 2, g, slot });
-    }
-    function placeAt(id, g, slot) {
-      putPerson(id, g, slot);
-      const pars = parentsOf(id);
-      if (pars.length === 2) {
-        placeAt(pars[0], g + 1, slot * 2);
-        placeAt(pars[1], g + 1, slot * 2 + 1);
-      } else if (pars.length === 1) {
-        /* Known parent is listed first; treat as father (left) unless already the mother slot is implied. */
-        placeAt(pars[0], g + 1, slot * 2);
-        putUnk(id, g + 1, slot * 2 + 1);
+    function tidy(node) {
+      node.leftC = [-node.w / 2];
+      node.rightC = [node.w / 2];
+      node.relX = 0;
+      if (!node.kids.length) return;
+      node.kids.forEach(tidy);
+      if (node.kids.length === 1) {
+        node.kids[0].relX = 0;
+        const k = node.kids[0];
+        for (let d = 0; d < k.leftC.length; d++) {
+          node.leftC[d + 1] = k.leftC[d];
+          node.rightC[d + 1] = k.rightC[d];
+        }
+        return;
+      }
+      const L = node.kids[0], R = node.kids[1];
+      let need = 0;
+      const n = Math.min(L.rightC.length, R.leftC.length);
+      for (let d = 0; d < n; d++) need = Math.max(need, L.rightC[d] - R.leftC[d] + GAP);
+      const offset = need / 2;
+      L.relX = -offset;
+      R.relX = offset;
+      const maxLen = Math.max(L.leftC.length, R.leftC.length);
+      for (let d = 0; d < maxLen; d++) {
+        let l = Infinity, r = -Infinity;
+        if (d < L.leftC.length) {
+          l = Math.min(l, L.relX + L.leftC[d]);
+          r = Math.max(r, L.relX + L.rightC[d]);
+        }
+        if (d < R.leftC.length) {
+          l = Math.min(l, R.relX + R.leftC[d]);
+          r = Math.max(r, R.relX + R.rightC[d]);
+        }
+        node.leftC[d + 1] = l;
+        node.rightC[d + 1] = r;
       }
     }
-
-    putPerson("daniel", 0, 0);
-    placeAt("dennis", 1, 0);
-    placeAt("dianna", 1, 1);
-
-    const ah = boxWH(P.anna, -1);
-    const annaY = yOf(0) + ROW;
-    LAYOUT.anna = { id: "anna", x: danCx0 - ah.w / 2, y: annaY + (BOX_H + 16 - ah.h), w: ah.w, h: ah.h, cx: danCx0, cy: 0, g: -1, slot: 0, compact: false };
-    LAYOUT.anna.cy = LAYOUT.anna.y + ah.h / 2;
-
-    /* Anna's family downward: same equal-offset rule, 3 gens so great-grandparents fit.
-       Upward pedigree UNIT/spacing is unchanged. */
-    const leafU = 164;
-    const downMax = 3;
-    const phW = BOX_W, phH = 86;
-    function annaSlotCx(d, i) {
-      const pitch = leafU * (1 << (downMax - d));
-      const n = 1 << d;
-      return danCx0 + (i - (n - 1) / 2) * pitch;
+    function personNode(id, g) {
+      const p = P[id];
+      const sz = boxWH(p, g);
+      const node = { id, kind: "person", g, w: sz.w, h: sz.h, compact: sz.compact, kids: [] };
+      const pars = parentsOf(id);
+      if (pars.length === 2) {
+        node.kids = [personNode(pars[0], g + 1), personNode(pars[1], g + 1)];
+      } else if (pars.length === 1) {
+        node.kids = [personNode(pars[0], g + 1), unkNode("unk-" + id + "-m", id, g + 1)];
+      }
+      return node;
     }
-    function yDown(d) { return annaY + d * ROW; }
-    function putAnna(id, d, i) {
+    function unkNode(id, childId, g) {
+      return { id, kind: "unk", childId, label: "unknown", g, w: unkW, h: unkH, compact: false, kids: [] };
+    }
+    function phNode(id, label, g) {
+      return { id, kind: "ph", label, g, w: phW, h: phH, compact: false, kids: [] };
+    }
+    function annaBranch(id, d) {
       const p = P[id];
       const sz = boxWH(p, d >= 3 ? 4 : 0);
-      const cx = annaSlotCx(d, i);
-      const y = yDown(d) + (BOX_H + 16 - sz.h);
-      LAYOUT[id] = { id, x: cx - sz.w / 2, y, w: sz.w, h: sz.h, cx, cy: y + sz.h / 2, g: -1 - d, slot: i, compact: sz.compact };
+      const node = { id, kind: "person", g: -1 - d, w: sz.w, h: sz.h, compact: sz.compact, kids: [] };
+      if (id === "anna") {
+        node.kids = [annaBranch("restituto", 1), annaBranch("cristina", 1)];
+      } else if (id === "restituto") {
+        node.kids = [
+          phNode("ph-anna-dad-f", "Anna's dad's father", -3),
+          phNode("ph-anna-dad-m", "Anna's dad's mother", -3)
+        ];
+      } else if (id === "cristina") {
+        node.kids = [annaBranch("jesus", 2), annaBranch("lydia", 2)];
+      } else if (id === "jesus") {
+        node.kids = [
+          annaBranch("francisco", 3),
+          unkNode("unk-jesus-mother", "jesus", -4)
+        ];
+      } else if (id === "lydia") {
+        node.kids = [annaBranch("quirico", 3), annaBranch("paula", 3)];
+      }
+      return node;
     }
-    function addPh(id, label, d, i) {
-      const cx = annaSlotCx(d, i);
-      const y = yDown(d) + (BOX_H + 16 - phH);
-      PH.push({ id, label, x: cx - phW / 2, y, w: phW, h: phH, cx, cy: y + phH / 2, g: -1 - d, slot: i });
+    function commit(node, cx, yFor) {
+      const y = yFor(node) + (BOX_H + 16 - node.h);
+      const box = { id: node.id, x: cx - node.w / 2, y, w: node.w, h: node.h, cx, cy: y + node.h / 2, g: node.g, compact: !!node.compact };
+      if (node.kind === "person") LAYOUT[node.id] = box;
+      else if (node.kind === "ph") PH.push(Object.assign({ label: node.label }, box));
+      else UNK.push(Object.assign({ childId: node.childId, label: node.label || "unknown" }, box));
+      node.kids.forEach(k => commit(k, cx + k.relX, yFor));
     }
-    putAnna("restituto", 1, 0);
-    putAnna("cristina", 1, 1);
-    addPh("ph-anna-dad-f", "Anna's dad's father", 2, 0);
-    addPh("ph-anna-dad-m", "Anna's dad's mother", 2, 1);
-    putAnna("jesus", 2, 2);
-    putAnna("lydia", 2, 3);
-    putAnna("francisco", 3, 4);
-    /* Jesus's mother is unknown — faint dashed box, keeps the mirror. */
-    (function () {
-      const w = 88, h = 36, d = 3, slot = 5;
-      const cx = annaSlotCx(d, slot);
-      const y = yDown(d) + (BOX_H + 16 - h);
-      UNK.push({ id: "unk-jesus-mother", childId: "jesus", label: "unknown", x: cx - w / 2, y, w, h, cx, cy: y + h / 2, g: -1 - d, slot });
-    })();
-    putAnna("quirico", 3, 6);
-    putAnna("paula", 3, 7);
 
-    let minX = originX, minY = PAD, maxX = originX + totalW, maxY = -1e9;
+    const up = personNode("daniel", 0);
+    tidy(up);
+    const annaY = yOf(0) + ROW;
+    const down = annaBranch("anna", 0);
+    tidy(down);
+    commit(up, 0, n => yOf(n.g));
+    commit(down, 0, n => annaY + (-1 - n.g) * ROW);
+
+    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+
     function acc(b) {
       minX = Math.min(minX, b.x); minY = Math.min(minY, b.y - 32);
       maxX = Math.max(maxX, b.x + b.w); maxY = Math.max(maxY, b.y + b.h);
@@ -276,7 +295,7 @@
     Object.values(LAYOUT).forEach(b => { b.x += shiftX; b.y += shiftY; b.cx += shiftX; b.cy += shiftY; });
     PH.forEach(b => { b.x += shiftX; b.y += shiftY; b.cx += shiftX; b.cy += shiftY; });
     UNK.forEach(b => { b.x += shiftX; b.y += shiftY; b.cx += shiftX; b.cy += shiftY; });
-    TREE_BOX = { x: 0, y: 0, w: maxX - minX, h: maxY - minY, unit: UNIT, maxG, danCx: danCx0 + shiftX };
+    TREE_BOX = { x: 0, y: 0, w: maxX - minX, h: maxY - minY, unit: GAP, maxG, danCx: shiftX };
   }
 
   function sideColor(id) {
