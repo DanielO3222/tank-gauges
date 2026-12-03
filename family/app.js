@@ -3,7 +3,7 @@
   const F = window.FAMILY;
   const P = F.people;
   const NS = "http://www.w3.org/2000/svg";
-  const APP_VERSION = "ft-v2.6";
+  const APP_VERSION = "ft-v2.7";
   const DAD_LINE = "#2d8ec0";
   const BOX_W = 180;
   const BOX_H = 102;
@@ -98,8 +98,9 @@
     if (p.familyReported) return { cls: "reported", label: "Family-reported (from Daniel)" };
     if (p.living) return null;
     if (p.confirmed) return { cls: "ok", label: "Confirmed" };
+    if (p.likely) return { cls: "likely", label: "Likely" };
     if (p.possible || p.unconfirmed) return { cls: "maybe", label: p.possible ? "Possible" : "Unconfirmed" };
-    if (p.likely || /likely/i.test(p.years || "")) return { cls: "likely", label: "Likely dates" };
+    if (/likely/i.test(p.years || "")) return { cls: "likely", label: "Likely dates" };
     return null;
   }
   function shortDates(p) {
@@ -132,7 +133,7 @@
     let flag = "", country = "";
     if (/\bSweden\b|Halland|Skåne|Skane|Kvibille|Grimeton/i.test(text) || /\bSweden\b/i.test(raw)) {
       flag = "🇸🇪"; country = "Sweden";
-    } else if (/\bNebraska\b|\bColorado\b|\bKansas\b|\bMinnesota\b|\bOregon\b|\bMissouri\b|\bUnited States\b|\bUSA\b|\bU\.S\.A\.?\b/i.test(text)) {
+    } else if (/\bNebraska\b|\bColorado\b|\bKansas\b|\bMinnesota\b|\bOregon\b|\bMissouri\b|\bIowa\b|\bOhio\b|\bUnited States\b|\bUSA\b|\bU\.S\.A\.?\b/i.test(text)) {
       flag = "🇺🇸"; country = "United States";
     }
     if (!flag) return null;
@@ -898,7 +899,13 @@
     stage.querySelectorAll("[data-open]").forEach(b => b.onclick = () => goPerson(b.dataset.open));
   }
 
-  function chips(label, ids, unconfirmed) {
+  function familyStoryBlock(p) {
+    const fam = p.familyStories || [];
+    if (!fam.length) return "";
+    return `<div class="clbl" id="pFamilyStories">Family stories</div>` +
+      fam.map(s => `<div class="story">${s.title ? `<p><b>${esc(s.title)}</b></p>` : ""}${esc(s.body)}</div>`).join("");
+  }
+    function chips(label, ids, unconfirmed) {
     if (!ids || !ids.length) return "";
     const bits = ids.map(id => {
       const p = P[id]; if (!p) return "";
@@ -1002,7 +1009,8 @@
         ${p.yearsNote ? `<p class="credit">${esc(p.yearsNote)}</p>` : ""}
         ${p.place ? `<p>${esc(p.place)}</p>` : ""}
         ${service}
-        ${p.story ? `<div class="story">${esc(p.story)}</div>` : ""}
+        ${p.story ? `<div class="clbl" id="pStory">Story</div><div class="story">${esc(p.story)}</div>` : ""}
+        ${familyStoryBlock(p)}
         ${p.origin ? `<p class="origin">${esc(p.origin)}</p>` : ""}
         ${obit}${grave}
         ${sibBlock("Brothers", "brothers", brothers)}
