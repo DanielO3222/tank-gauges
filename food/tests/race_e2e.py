@@ -16,8 +16,11 @@ def dshift(n): return subprocess.run(["bash", "-c", f"TZ=America/Denver date -d 
 REPOS = {"DanielO3222/fuel-data": {}, "DanielO3222/fuel-eduardo": {}, "DanielO3222/fuel-race": {}}
 def put(repo, path, obj): REPOS[repo][path] = json.dumps(obj).encode()
 put("DanielO3222/fuel-race", "race/config.json", {"schema": 1, "start": "2026-12-07", "racers": {
-    "odisus": {"name": "Odisus", "heightIn": 68, "start": 222, "goal": 180, "color": "#7cc8ff"},
-    "eduardo": {"name": "Eduardo", "heightIn": 70, "start": 250, "goal": 200, "color": "#3ddc84"}}})
+    "odisus": {"name": "Dan", "heightIn": 68, "start": 222, "goal": 180, "color": "#7cc8ff", "avatarUrl": "race/avatars/dan.png"},
+    "eduardo": {"name": "Eduardo", "heightIn": 70, "start": 250, "goal": 200, "color": "#3ddc84", "avatarUrl": "race/avatars/eduardo.png"}}})
+from pathlib import Path as _P
+for _who in ("dan", "eduardo"):
+    REPOS["DanielO3222/fuel-race"][f"race/avatars/{_who}.png"] = _P(f"/workspace/fuel-race/race/avatars/{_who}.png").read_bytes()
 put("DanielO3222/fuel-data", "log.json", {"schema": 1, "start": {"date": "2026-11-10", "lb": 231.4}, "goal": {"lb": 165},
     "weights": [{"date": "2026-11-10", "lb": 231.4}, {"date": dshift(-3), "lb": 221.6}, {"date": dshift(-2), "lb": 221.0}, {"date": dshift(-1), "lb": 220.8}],
     "days": {dshift(-1): {"weight": 220.8, "status": "reviewed", "totals": {"calories": 2250, "protein": 170, "fat": 70, "carbs": 220}}}})
@@ -67,7 +70,7 @@ try:
 
     # ===== Eduardo: fresh Android phone =====
     ce = newctx(b, ANDROID); pe = page(ce); pe.goto(URL); pe.wait_for_timeout(500)
-    check(pe.is_visible("#profPick") and pe.is_visible("#pick_eduardo") and pe.is_visible("#pick_odisus"), "fresh phone shows the one-time profile picker")
+    check(pe.is_visible("#profPick") and pe.is_visible("#pick_eduardo") and pe.is_visible("#pick_odisus") and "Dan" in pe.inner_text("#pick_odisus") and "Odisus" not in pe.inner_text("#profPick"), "fresh phone shows the one-time profile picker labeled Dan (never Odisus)")
     check(pe.evaluate("localStorage.getItem('fd-settings')===null && localStorage.getItem('fd-profile')===null"), "picker writes nothing before a choice (no accidental Odisus lock)")
     pe.click("#pick_eduardo"); pe.wait_for_load_state(); pe.wait_for_selector("#raceCard"); pe.wait_for_timeout(600)
     check(pe.evaluate("JSON.parse(localStorage.getItem('fd-profile')).id") == "eduardo" and pe.evaluate("document.body.classList.contains('prof-eduardo')"), "picked Eduardo: locked in fd-profile")
@@ -83,6 +86,7 @@ try:
     check(not pe.is_visible("#s_webhookUrl"), "Send-to-Pulse webhook settings hidden for Eduardo")
     pe.fill("#s_syncKey", "tok-full"); pe.dispatch_event("#s_syncKey", "change"); pe.click("#setClose"); wait_sync(pe)
     pe.wait_for_function("document.querySelectorAll('#raceLanes .lane').length===2", timeout=6000)
+    pe.wait_for_function("document.querySelectorAll('#raceLanes img.av.photo').length===2", timeout=8000)
     ks = pe.evaluate("Object.keys(localStorage)")
     check(all(k.startswith("fd-eduardo-") or k == "fd-profile" for k in ks), f"Eduardo storage namespaced, Odisus keys untouched: {ks}")
     cons = getj("DanielO3222/fuel-eduardo", "pulse-consent.json")
@@ -124,19 +128,35 @@ try:
     wait_sync(po); po.wait_for_function("document.querySelectorAll('#raceLanes .lane').length===2", timeout=6000); po.wait_for_timeout(500)
     ro = getj("DanielO3222/fuel-race", "race/odisus.json")
     exp_avg = round((221.6 + 221.0 + 220.8) / 3, 1)
-    check(ro and ro["avg7"] == exp_avg and ro["pct"] == round((222 - (221.6+221.0+220.8)/3) / 42 * 100, 1), f"race/odisus.json uses 7-day avg {exp_avg}: {ro and (ro['avg7'], ro['pct'])}")
+    check(ro and ro["name"] == "Dan" and ro["avg7"] == exp_avg and ro["pct"] == round((222 - (221.6+221.0+220.8)/3) / 42 * 100, 1), f"race/odisus.json name=Dan, 7-day avg {exp_avg}: {ro and (ro.get('name'), ro['avg7'], ro['pct'])}")
     check(privacy_ok(ro), "race/odisus.json privacy: no food/calorie fields (Pulse's 2,250 kcal day not leaked)")
     lanes = po.evaluate("[...document.querySelectorAll('#raceLanes .lane')].map(l=>[l.dataset.racer, l.querySelector('.lpct').textContent, getComputedStyle(l).getPropertyValue('--c').trim()])")
-    check([l[0] for l in lanes] == ["odisus", "eduardo"] and lanes[1][1] == "6%" and lanes[0][2] == "#7cc8ff" and lanes[1][2] == "#3ddc84", f"lanes: Odisus top (light blue), Eduardo below (green) reading his file: {lanes}")
+    check([l[0] for l in lanes] == ["odisus", "eduardo"] and lanes[1][1] == "6%" and lanes[0][2] == "#7cc8ff" and lanes[1][2] == "#3ddc84", f"lanes: Dan (id odisus) top (light blue), Eduardo below (green): {lanes}")
+    tags = po.evaluate("[...document.querySelectorAll('#raceLanes .tag')].map(t=>t.textContent)")
+    check(tags == ["Dan", "Eduardo"] and "Odisus" not in po.inner_text("#raceCard"), f"lane name tags are Dan / Eduardo: {tags}")
+    avs = po.evaluate("[...document.querySelectorAll('#raceLanes img.av.photo')].map(i=>({w:i.getBoundingClientRect().width,h:i.getBoundingClientRect().height,src:(i.getAttribute('src')||'').slice(0,22),ok:i.naturalWidth>0}))")
+    check(len(avs)==2 and all(a["w"]>=52 and a["h"]>=52 and a["src"].startswith("data:image/png;base64") and a["ok"] for a in avs), f"lane avatars are cached data URLs, readable size: {avs}")
     check("Starts" in po.inner_text("#raceWhen") and "Dec 7" in po.inner_text("#raceWhen"), "pre-race countdown: " + po.inner_text("#raceWhen"))
     check("231.4" in po.inner_text("#wStart") and "165" in po.inner_text("#wGoal"), "Odisus personal weight card still 231.4 -> 165: " + po.inner_text("#wStart"))
     rc = po.evaluate("(()=>{const r=document.querySelector('#raceCard').getBoundingClientRect(), h=document.querySelector('.hdr').getBoundingClientRect(), w=document.querySelector('#wChart svg')||document.querySelector('#wChart'); return {top:r.top, hb:h.bottom, rh:r.height, wh:w.getBoundingClientRect().height}})()")
-    check(rc["top"] - rc["hb"] < 20 and rc["rh"] <= 105, f"race card sits right under the date bar, compact {rc}")
-    po.screenshot(path=SS + "/main-race.png")
+    check(rc["top"] - rc["hb"] < 20 and rc["rh"] <= 170, f"race card sits right under the date bar, compact {rc}")
+    po.screenshot(path=SS + "/main-race-v21.png")
     po.click("#raceCard"); po.wait_for_selector("#raceSheet:not([hidden])")
     big = po.inner_text("#raceBig")
-    check("to goal" in big and "lost" in big and "to go" in big and "Eduardo" in big and "6%" in big and "47.0 lb" in big, "big race view: % to goal, lbs lost, lbs to go for both")
-    po.screenshot(path=SS + "/race-big.png"); po.click("#raceClose")
+    check("to goal" in big and "lost" in big and "to go" in big and "Eduardo" in big and "Dan" in big and "Odisus" not in big and "6%" in big and "47.0 lb" in big, "big race view: Dan + Eduardo, % / lbs lost / lbs to go")
+    bav = po.evaluate("[...document.querySelectorAll('#raceBig img.av.photo')].map(i=>i.getBoundingClientRect().width)")
+    check(len(bav)==2 and min(bav)>=100, f"big race avatars are larger than the lanes: {bav}")
+    po.screenshot(path=SS + "/race-big-v21.png"); po.click("#raceClose")
+    old_sha = po.evaluate("(__fuel.avatars()['race/avatars/dan.png']||{}).sha")
+    old_data = po.evaluate("(__fuel.avatars()['race/avatars/dan.png']||{}).data")
+    REPOS["DanielO3222/fuel-race"]["race/avatars/dan.png"] = REPOS["DanielO3222/fuel-race"]["race/avatars/dan.png"] + b"\x00"
+    po.evaluate("() => __fuel.loadAvatar('race/avatars/dan.png')")
+    po.wait_for_function(f"(__fuel.avatars()['race/avatars/dan.png']||{{}}).sha && (__fuel.avatars()['race/avatars/dan.png']||{{}}).sha !== '{old_sha}'", timeout=6000)
+    check(po.evaluate("(__fuel.avatars()['race/avatars/dan.png']||{}).data") != old_data and old_sha, "avatar cache refreshes when the file sha changes")
+    # restore the placeholder art for any later screenshot
+    REPOS["DanielO3222/fuel-race"]["race/avatars/dan.png"] = _P("/workspace/fuel-race/race/avatars/dan.png").read_bytes()
+    po.evaluate("() => __fuel.loadAvatar('race/avatars/dan.png')"); po.wait_for_timeout(400)
+
     po.evaluate("__fuel.addMeal('Protein shake + banana', '%s')" % today); wait_sync(po)
     od = getj("DanielO3222/fuel-data", f"days/{today}.json")
     check(od and od["meals"][0]["text"] == "Protein shake + banana", "Odisus typed meal syncs to fuel-data days/<today>.json")
@@ -159,9 +179,14 @@ try:
 
     # ===== key without fuel-race access -> friendly hint =====
     cn = newctx(b, IPHONE)
-    cn.add_init_script("if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded',1);localStorage.setItem('fd-profile',JSON.stringify({id:'odisus',locked:true}));localStorage.setItem('fd-settings',JSON.stringify({syncKey:'tok-norace'}))}")
+    cn.add_init_script("""if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded',1);
+  localStorage.setItem('fd-profile',JSON.stringify({id:'odisus',locked:true}));
+  localStorage.setItem('fd-settings',JSON.stringify({syncKey:'tok-norace',syncRepo:'DanielO3222/fuel-data'}));
+  localStorage.setItem('fd-race',JSON.stringify({cfg:{start:'2026-12-07',racers:{odisus:{name:'Dan',color:'#7cc8ff',start:222,goal:180,avatarUrl:'race/avatars/dan.png'},eduardo:{name:'Eduardo',color:'#3ddc84',start:250,goal:200,avatarUrl:'race/avatars/eduardo.png'}}},files:{},err:''}));
+}""")
     pn = page(cn); pn.goto(URL); pn.wait_for_selector("#raceCard"); pn.wait_for_function("__fuel.state().race.err==='noaccess'", timeout=6000); pn.wait_for_timeout(300)
     check("Add fuel-race to your Sync key" in pn.inner_text("#raceLanes"), "no fuel-race access: friendly hint in the race card")
+    check(pn.query_selector("#raceLanes img.av.photo") is None and pn.query_selector("#raceLanes svg.av") is not None, "no race access: falls back to the filler cartoon (no fetched avatar)")
     check(pn.evaluate("__fuel.state().syncState") != "error" and pn.evaluate("__fuel.state().logSrc") == "private", "normal food sync still works without race access")
     pn.click("#settingsBtn"); check(pn.is_visible("#raceKeyHint"), "Settings shows the add-fuel-race hint")
 

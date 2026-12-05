@@ -365,3 +365,22 @@ img.av{object-fit:cover;border:2px solid}
 .track .tag{left:calc(33px + (100% - 30px) * var(--p))}
 .lane.far .tag{left:auto;right:calc(33px + (100% - 30px) * (1 - var(--p)))}
 .sheetBtn.primary{background:var(--cal);color:#000;border:0}
+
+
+/* ===== fd-v2.1: real racer art (transparent PNG, roughly square) + larger lanes ===== */
+img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;display:block}
+.profChip img.av.photo,.profLine img.av.photo{width:32px;height:32px}
+.profLine img.av.photo{width:40px;height:40px}
+.pickBtn img.av.photo{width:80px;height:80px}
+.race{padding:6px 10px 8px}
+.raceLanes{gap:4px}
+.lane{align-items:flex-end;min-height:56px}
+.track{height:56px;border-radius:12px;overflow:visible;background:linear-gradient(#111,#111) bottom/100% 14px no-repeat;border:0}
+.track::before{top:auto;bottom:6px;left:8px;right:8px}
+.track .fill{top:auto;height:14px;bottom:0;border-radius:0 0 12px 12px;width:calc(56px * .5 + (100% - 56px) * var(--p));opacity:.35}
+.track .racer{top:0;width:56px;height:56px;left:calc((100% - 56px) * var(--p))}
+.track .racer .av{width:56px;height:56px}
+.track .tag{top:8px;transform:none;left:calc(58px + (100% - 56px) * var(--p));text-shadow:0 1px 2px #000}
+.lane.far .tag{left:auto;right:calc(58px + (100% - 56px) * (1 - var(--p)))}
+.track .flag{top:auto;bottom:0;transform:none;font-size:16px}
+.rbHead img.av.photo{width:112px;height:112px;flex:none}

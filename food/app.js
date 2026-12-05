@@ -1,12 +1,12 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.0";
+const APP_VERSION = "fd-v2.1";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
 const PROFILES = {
-  odisus:  {name:"Odisus",  color:"#7cc8ff", repo:"DanielO3222/fuel-data",    device:"iPhone"},
+  odisus:  {name:"Dan",     color:"#7cc8ff", repo:"DanielO3222/fuel-data",    device:"iPhone"},
   eduardo: {name:"Eduardo", color:"#3ddc84", repo:"DanielO3222/fuel-eduardo", device:"Android"} };
 const RACE_ORDER = ["odisus", "eduardo"], RACE_REPO = "DanielO3222/fuel-race", RACE_START = "2026-12-07";
 const K_PROF = "fd-profile";
@@ -35,6 +35,9 @@ const goalW = () => isNum(S.goalWeight) ? +S.goalWeight : (LOG.goal && isNum(LOG
 const heightIn = () => isNum(S.heightIn) && S.heightIn > 0 ? +S.heightIn : (myRacer() && isNum(myRacer().heightIn) ? +myRacer().heightIn : null);
 const K_RACE = NS + "race";
 let RACE = Object.assign({cfg:null, files:{}, at:null, err:"", sig:""}, loadJSON(K_RACE) || {}), RACECFG = RACE.cfg;
+const K_AV = NS + "avatars";
+let AVATARS = loadJSON(K_AV) || {};   // path -> {data, sha, at}  data is a data: URL; refresh when sha changes
+const racerName = id => (RACECFG && RACECFG.racers && RACECFG.racers[id] && RACECFG.racers[id].name) || (PROFILES[id] && PROFILES[id].name) || id;
 let LOG = (loadJSON(K_LOG) || {}).log || { days:{}, weights:[] }, logAt = (loadJSON(K_LOG) || {}).at || null, online = null;
 let DAYS = {}, PHOTOS = [];           // phone data: DAYS[date] = {date, notes, manual:{}, submittedAt, submittedVia, submittedIds}
 let curDay = null;                     // date open in day view
@@ -720,8 +723,8 @@ function myWeighIns(){ return weightSeries(false); }
 function raceEntry(){
   const r = myRacer(); if (!r) return null;
   const c = raceCalc(myWeighIns(), r, today());
-  const e = {schema:1, racer:PID, name:ME.name, start:c.start, goal:c.goal, goalUsed:c.goalUsed, avg7:c.avg7, avgDays:c.avgDays, asOf:today(), stale:c.stale,
-    pct:c.pct, lost:c.lost, toGo:c.toGo, avatar:{type:"svg", color:r.color || ME.color, url:r.avatarUrl || null}, updatedAt:nowLocalISO(), version:APP_VERSION};
+  const e = {schema:1, racer:PID, name:racerName(PID), start:c.start, goal:c.goal, goalUsed:c.goalUsed, avg7:c.avg7, avgDays:c.avgDays, asOf:today(), stale:c.stale,
+    pct:c.pct, lost:c.lost, toGo:c.toGo, avatar:{type:r.avatarUrl ? "png" : "svg", color:r.color || ME.color, url:r.avatarUrl || null}, updatedAt:nowLocalISO(), version:APP_VERSION};
   Object.keys(e).forEach(k => { if (!RACE_KEYS.includes(k)) delete e[k]; });   // privacy allow-list: race fields only
   return e;
 }
@@ -736,6 +739,7 @@ async function raceRefresh(){
       try{ RACE.files[id] = await raceGet("race/" + id + ".json"); }catch(e){ if (e.status !== 404) throw e; }
     }
     RACE.at = Date.now();
+    await loadAvatars();
   }catch(e){ RACE.err = (e.status === 401 || e.status === 403 || e.status === 404) ? "noaccess" : "offline"; }
   localStorage.setItem(K_RACE, JSON.stringify(RACE));
 }
@@ -759,11 +763,48 @@ function racerData(id){
   const f = RACE.files[id];
   return f ? f : {racer:id, name:r.name, start:r.start, goal:r.goal, pct:0, lost:0, avg7:null, toGo:null, missing:true};
 }
-// Generic big-head cartoon racer. Swap for a photo by setting avatarUrl on the racer in race/config.json.
+/* Racer art lives in the private race repo (avatarUrl is a repo path like race/avatars/dan.png).
+   Fetch with the Sync key, cache as a data URL, refresh when the Contents API sha changes.
+   Fall back to the filler cartoon when there is no key, no access, or the file isn't cached yet. */
+function avatarPath(id){
+  const r = RACECFG && RACECFG.racers && RACECFG.racers[id];
+  const u = (r && r.avatarUrl) || ((RACE.files[id] || {}).avatar || {}).url;
+  if (!u || typeof u !== "string") return null;
+  const p = u.replace(/^\//, "").split("?")[0];
+  if (!p || p.includes("..") || /[:\\]/.test(p) || /^https?$/i.test(p.split("/")[0])) return null;
+  return p;
+}
+async function loadAvatar(path){
+  if (!path || !syncOn()) return (AVATARS[path] && AVATARS[path].data) || null;
+  try{
+    const r = await fetch(ghURL(path, S.raceRepo || RACE_REPO) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"});
+    if (!r.ok) throw httpErr(r);
+    const j = await r.json();
+    const sha = j.sha, b64 = String(j.content || "").replace(/\s/g, "");
+    if (AVATARS[path] && AVATARS[path].sha === sha && AVATARS[path].data) return AVATARS[path].data;
+    if (!b64) return (AVATARS[path] && AVATARS[path].data) || null;
+    const mime = /\.jpe?g$/i.test(path) ? "image/jpeg" : "image/png";
+    AVATARS[path] = {data:"data:" + mime + ";base64," + b64, sha, at:Date.now()};
+    localStorage.setItem(K_AV, JSON.stringify(AVATARS));
+    return AVATARS[path].data;
+  }catch(e){ return (AVATARS[path] && AVATARS[path].data) || null; }
+}
+async function loadAvatars(){
+  const ids = Object.keys((RACECFG && RACECFG.racers) || {});
+  await Promise.all(ids.map(id => { const p = avatarPath(id); return p ? loadAvatar(p) : null; }));
+  paintAvatars();
+}
+function paintAvatars(){
+  if (ME && $("#profChip")) $("#profChip").innerHTML = avatarHTML(PID, 32);
+  if ($("#setSheet") && !$("#setSheet").hidden) paintProfileSettings();
+  renderRace();
+  if ($("#raceSheet") && !$("#raceSheet").hidden) openRace();
+}
 function avatarHTML(id, size){
   const r = (RACECFG && RACECFG.racers && RACECFG.racers[id]) || {}, P = PROFILES[id] || {}, col = r.color || P.color || "#999";
-  const url = r.avatarUrl || ((RACE.files[id] || {}).avatar || {}).url;
-  if (url) return `<img class="av" src="${esc(url)}" alt="${esc(r.name || P.name)}" style="width:${size}px;height:${size}px;border-color:${col}">`;
+  const path = avatarPath(id), cached = path && AVATARS[path] && AVATARS[path].data;
+  const name = racerName(id);
+  if (cached) return `<img class="av photo" src="${cached}" alt="${esc(name)}" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`;
   const hair = id === "eduardo" ? `<path d="M7.5 15.5C7 7 13 3.5 20 3.5S33 7 32.5 15.5c-2-4-6-5.5-12.5-5.5S9.5 11.5 7.5 15.5z" fill="#3a2a1c"/>`
     : `<path d="M7 15C7 7.5 13 3 20 3s13 4.5 13 12c-3-3.5-7-4.5-13-4.5S10 11.5 7 15z" fill="#2b2b2b"/>`;
   return `<svg class="av" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true">
@@ -793,7 +834,7 @@ function renderRace(){
   $("#raceLanes").innerHTML = ids.map(id => { const d = racerData(id), r = RACECFG.racers[id], col = r.color || (PROFILES[id] || {}).color;
     const pct = d && isNum(d.pct) ? Math.max(0, Math.min(100, +d.pct)) : 0;
     return `<div class="lane${id === PID ? " me" : ""}${pct >= 70 ? " far" : ""}" style="--c:${esc(col)};--p:${pct / 100}" data-racer="${esc(id)}">
-      <div class="track"><i class="fill"></i><span class="tag">${esc(r.name)}</span><span class="racer">${avatarHTML(id, 28)}</span><span class="flag">🏁</span></div>
+      <div class="track"><i class="fill"></i><span class="tag">${esc(racerName(id))}</span><span class="racer">${avatarHTML(id, 56)}</span><span class="flag">🏁</span></div>
       <b class="lpct">${d && !d.missing ? Math.round(pct) + "%" : "—"}</b></div>`; }).join("")
     + (RACE.err === "noaccess" ? `<div class="raceHint sm">${esc(raceHint())}</div>` : "");
 }
@@ -805,7 +846,7 @@ function openRace(){
   $("#raceBig").innerHTML = ids.map(id => { const d = racerData(id) || {}, r = RACECFG.racers[id], col = r.color || PROFILES[id].color, miss = d.missing;
     const lost = isNum(d.lost) ? (+d.lost >= 0 ? fmt(d.lost, 1) + " lb" : "+" + fmt(-d.lost, 1) + " lb up") : "—";
     return `<div class="rbRow" style="--c:${esc(col)};--p:${(isNum(d.pct) ? d.pct : 0) / 100}">
-      <div class="rbHead">${avatarHTML(id, 56)}<div><div class="rbName">${esc(r.name)}${id === PID ? ' <span class="muted xs">you</span>' : ""}</div>
+      <div class="rbHead">${avatarHTML(id, 112)}<div><div class="rbName">${esc(racerName(id))}${id === PID ? ' <span class="muted xs">you</span>' : ""}</div>
         <div class="muted xs">${fmt(r.start)} → ${fmt(d.goalUsed || r.goal)} lb${d.goalUsed && d.goalUsed > r.goal ? " (BMI floor)" : ""}</div></div>
         <div class="rbPct">${miss ? "—" : Math.round(+d.pct || 0) + "%"}<small>to goal</small></div></div>
       <div class="rbBar"><i></i></div>
@@ -821,23 +862,23 @@ $("#raceSheet").onclick = e => { if (e.target.id === "raceSheet") $("#raceSheet"
 
 /* ---------- profile picker + lock ---------- */
 function showPicker(){
-  $("#pickBtns").innerHTML = RACE_ORDER.map(id => `<button class="pickBtn" data-pick="${id}" id="pick_${id}" style="--c:${PROFILES[id].color}">${avatarHTML(id, 64)}<span><b>${PROFILES[id].name}</b><small>${PROFILES[id].device}</small></span></button>`).join("");
+  $("#pickBtns").innerHTML = RACE_ORDER.map(id => `<button class="pickBtn" data-pick="${id}" id="pick_${id}" style="--c:${PROFILES[id].color}">${avatarHTML(id, 80)}<span><b>${esc(racerName(id))}</b><small>${PROFILES[id].device}</small></span></button>`).join("");
   $("#profPick").hidden = false;
 }
 $("#pickBtns").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (!b) return; const id = b.dataset.pick;
   if (!confirm(`Set up this phone for ${PROFILES[id].name}? It stays locked to ${PROFILES[id].name} until you unlock it in Settings.`)) return;
   localStorage.setItem(K_PROF, JSON.stringify({id, locked:true, at:new Date().toISOString()})); location.reload(); });
 function paintProfileSettings(){
-  $("#profLine").innerHTML = ME ? `${avatarHTML(PID, 28)}<span><b>${ME.name}</b> · locked to this phone</span>` : "No profile";
+  $("#profLine").innerHTML = ME ? `${avatarHTML(PID, 40)}<span><b>${esc(racerName(PID))}</b> · locked to this phone</span>` : "No profile";
   $("#consentSec").hidden = PID !== "eduardo";
   const h = $("#raceKeyHint"); h.hidden = RACE.err !== "noaccess";
 }
 $("#profUnlock").onclick = e => { e.preventDefault();
-  if (!confirm("Unlock this phone's profile? You'll pick Odisus or Eduardo again. Each profile's data stays saved on this phone.")) return;
+  if (!confirm("Unlock this phone's profile? You'll pick Dan or Eduardo again. Each profile's data stays saved on this phone.")) return;
   if (!confirm("Are you sure? Only do this if this phone belongs to someone else.")) return;
   localStorage.removeItem(K_PROF); location.reload(); };
 $("#profChip").onclick = () => toast(ME ? `Locked to ${ME.name} on this phone · change in Settings` : "Pick a profile");
-if (ME) $("#profChip").innerHTML = avatarHTML(PID, 30);
+if (ME) $("#profChip").innerHTML = avatarHTML(PID, 32);
 
 /* ---------- misc ---------- */
 let toastT = null;
@@ -854,7 +895,7 @@ document.addEventListener("click", e => {
   if (!isNum(S.startWeight) && LOG.start && isNum(LOG.start.lb)){ S.startWeight = LOG.start.lb; S.startDate = LOG.start.date; }
   if (!isNum(S.goalWeight) && LOG.goal && isNum(LOG.goal.lb)) S.goalWeight = LOG.goal.lb;
   saveSettings(); readSettings.lastOn = syncOn(); if (syncOn() && SQ.length) syncState = "pending";
-  window.__fuel = {syncAll, runSync, raceCalc, raceEntry, addMeal, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
+  window.__fuel = {syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
   render(); refresh();
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if ("serviceWorker" in navigator){
