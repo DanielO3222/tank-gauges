@@ -18,6 +18,7 @@
 <div id="app">
   <header class="hdr">
     <div class="hdrL">
+      <button id="profChip" class="profChip" aria-label="Profile (locked to this phone)"></button>
       <h1>Fuel</h1>
       <div class="dateNav">
         <button id="hdrPrev" class="arw" aria-label="Previous day"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -35,6 +36,11 @@
   </header>
 
   <main id="dash">
+    <!-- race lanes (v2.0): tap for the big view -->
+    <section class="card race" id="raceCard" role="button" aria-label="Weight race, tap for details">
+      <div class="raceHead"><span class="label">Race to goal</span><span class="muted xs" id="raceWhen"></span></div>
+      <div id="raceLanes" class="raceLanes"></div>
+    </section>
     <!-- nutrient strip (fiber, added sugar, sat fat, sodium) -->
     <section class="card micros" id="microStrip" data-open-today aria-label="Daily nutrients">
       <div class="microGrid" id="microGrid"></div>
@@ -104,8 +110,9 @@
       <section class="card" id="dayTotals"></section>
       <div id="pulseNote" class="pulseNote" hidden></div>
       <section class="card">
-        <div class="cardHead"><span>Photos</span><button class="linkbtn" id="dayAdd">+ Add</button></div>
+        <div class="cardHead"><span>Meals</span><button class="linkbtn" id="dayAdd">+ Add</button></div>
         <div id="photoGrid" class="photoGrid"></div>
+        <div id="mealList" class="foodList"></div>
         <div id="otherEntries" class="foodList"></div>
       </section>
       <section class="card">
@@ -127,7 +134,7 @@
         </div>
         <div class="muted sm hint">From your BIA scale and Apple Fitness Summary (Move, Exercise, Stand, Steps, Distance). Grey numbers are Pulse's; what you type wins.</div>
       </section>
-      <div class="actions">
+      <div class="actions pulseOnly">
         <button id="submitBtn" class="primary">Send to Pulse</button>
         <div id="sendHow" class="muted sm center"></div>
         <div id="sendStatus" class="muted sm center"></div>
@@ -145,8 +152,38 @@
     <div class="sheetBox">
       <div class="sheetTitle" id="addTitle">Add to today</div>
       <button class="sheetBtn" id="takePhoto">📷&nbsp; Take photo</button>
-      <button class="sheetBtn" id="pickPhoto">🖼️&nbsp; Choose from library</button>
+      <button class="sheetBtn" id="pickPhoto">🖼️&nbsp; Choose from gallery</button>
+      <button class="sheetBtn" id="writeFood">✍️&nbsp; Write down your food</button>
       <button class="sheetBtn cancel" id="addCancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- typed meal -->
+  <div id="mealSheet" class="sheet" hidden>
+    <div class="sheetBox">
+      <div class="sheetTitle" id="mealTitle">Write down your food</div>
+      <textarea id="mealText" class="mealText" rows="4" placeholder="e.g. 2 eggs, toast with butter, black coffee" maxlength="2000"></textarea>
+      <div class="muted sm">Saved with the time, synced like a photo meal, and queued for Pulse to estimate.</div>
+      <button class="sheetBtn primary" id="mealSave">Save meal</button>
+      <button class="sheetBtn cancel" id="mealCancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- big race view -->
+  <div id="raceSheet" class="sheet" hidden>
+    <div class="sheetBox">
+      <div class="setHead"><span class="sheetTitle">🏁 Race to goal</span><button class="iconbtn" id="raceClose" aria-label="Close">✕</button></div>
+      <div class="muted sm" id="raceBigWhen"></div>
+      <div id="raceBig"></div>
+    </div>
+  </div>
+
+  <!-- first-run profile picker -->
+  <div id="profPick" class="sheet full pick" hidden>
+    <div class="sheetBox">
+      <div class="sheetTitle">Whose phone is this?</div>
+      <div class="muted sm">Fuel locks to one person per phone. You can only change it later in Settings.</div>
+      <div id="pickBtns" class="pickBtns"></div>
     </div>
   </div>
 
@@ -169,12 +206,22 @@
     <div class="sheetBox tall">
       <div class="setHead"><span class="sheetTitle">Settings</span><button class="iconbtn" id="setClose">✕</button></div>
       <div class="setBody">
-        <h3>Sync with Pulse (private)</h3>
+        <h3>Profile</h3>
+        <div class="profLine" id="profLine"></div>
+        <button class="mini" id="profUnlock">Unlock / switch profile…</button>
+        <div id="consentSec" hidden>
+          <label class="tgl"><input type="checkbox" id="s_pulseConsent"><span><b>Let Pulse see my full log</b><small>Off: Pulse and Odisus see only your race progress (start, goal, 7-day average, %). On: Pulse can read your food log in your private repo.</small></span></label>
+        </div>
+
+        <h3>Private sync</h3>
         <label class="fld">Sync key<div class="keyRow"><input id="s_syncKey" type="password" placeholder="github_pat_… (fine-grained token)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="mini" id="showSync">Show</button></div></label>
         <label class="fld">Private repo<input id="s_syncRepo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <div class="syncRow"><span id="syncStatus" class="muted sm">Sync off</span><button class="mini" id="syncNow">Sync all now</button></div>
+        <label class="fld">Race repo<input id="s_raceRepo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div class="raceKeyHint" id="raceKeyHint" hidden>Add <b>fuel-race</b> to your Sync key: github.com › Settings › Developer settings › Fine-grained tokens › your Fuel token › Repository access › add fuel-race (Contents: Read and write).</div>
         <div class="muted sm">With a key, every photo, note and number saves to your private repo automatically so Pulse can see it anytime. The key stays only on this phone.</div>
 
+        <div class="pulseOnly">
         <h3>Send to Pulse (optional ping)</h3>
         <label class="fld">Webhook URL<input id="s_webhookUrl" type="url" placeholder="https://…" autocomplete="off" autocapitalize="off"></label>
         <label class="fld">Sender key<div class="keyRow"><input id="s_senderKey" type="password" placeholder="paste the key from Pulse's routine" autocomplete="off" autocapitalize="off"><button class="mini" id="showKey">Show</button></div></label>
@@ -191,6 +238,7 @@
         <label class="fld">Shortcut name<input id="s_shortcutName" type="text"></label>
         <div class="muted sm">Stored only on this phone. Defaults send <code>Authorization: Bearer &lt;key&gt;</code>.</div>
 
+        </div>
         <h3>Body &amp; goal</h3>
         <div class="row2">
           <label class="fld">Height ft<input id="s_heightFt" inputmode="numeric" type="text"></label>

@@ -95,3 +95,20 @@ python3 /workspace/tank-gauges/app/food/tools/pulse_update.py --show 2026-11-14
  "photos":[{"id":"2026-11-14-121503-ab12","takenAt":"2026-11-14T12:15:03-07:00","mime":"image/jpeg","base64":"/9j/..."}]}
 ```
 Photos are ~640 px JPEGs; the app shrinks them further if the day would exceed ~1.3 MB of base64.
+
+## fd-v2.0: two racers, typed meals, Pulse consent
+
+- **Profiles.** Each phone locks to one profile on first run (Odisus's existing iPhone auto-locks to Odisus;
+  his data, keys and database are unchanged). Unlock only via Settings › Profile › Unlock (two confirms).
+  - Odisus → private log `DanielO3222/fuel-data` (as before; Pulse sees everything).
+  - Eduardo → private log `DanielO3222/fuel-eduardo`. Pulse may read it **only** when
+    `fuel-eduardo/pulse-consent.json` has `"allowed": true` (Settings toggle "Let Pulse see my full log", default off).
+    `fuel_day.py --profile eduardo` and `pulse_update.py --profile eduardo` refuse otherwise.
+- **Race.** Private repo `DanielO3222/fuel-race`: `race/config.json` (start date, heights, race start/goal, colors,
+  optional `avatarUrl` per racer to swap the cartoon for a photo), `race/odisus.json`, `race/eduardo.json`.
+  Each phone writes only its own file, with allow-listed fields: `schema, racer, name, start, goal, goalUsed, avg7,
+  avgDays, asOf, stale, pct, lost, toGo, avatar, updatedAt, version`. Never food, photos, calories or notes.
+  Lane % = (start − 7-day avg) / (start − goal) × 100, clamped 0–100; goal never below BMI 18.5.
+- **Typed meals.** `days/<date>.json` gains `"meals": [{"id","at","text"}]`. Review one with an entry that carries
+  `"mealId": "<id>"` (instead of `photoId`), e.g.
+  `pulse_update.py --date D --add-entry '{"mealId":"m…","food":"Burrito bowl","calories":720,"protein":48,"fat":24,"carbs":78}'`.

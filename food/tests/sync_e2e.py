@@ -27,6 +27,7 @@ try:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width":390,"height":844}, device_scale_factor=3, is_mobile=True, has_touch=True)
     ctx.add_init_script("if(!localStorage.getItem('fd-settings')) localStorage.setItem('fd-settings', JSON.stringify({syncKey:%s, syncRepo:%s}))" % (json.dumps(TOK), json.dumps(REPO)))
+    ctx.add_init_script("if(!localStorage.getItem('fd-profile'))localStorage.setItem('fd-profile',JSON.stringify({id:'odisus',locked:true}))")   # v2.0
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(f"http://127.0.0.1:{PORT}/food/"); pg.wait_for_selector("#calCard")

@@ -303,3 +303,65 @@ textarea{min-height:72px;padding:10px}
 .mPill.over .mv{color:#ff5c52}
 .mPill.over .mtrack i,.mPill.over .mdot{background:#ff453a}
 .dayMicros{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+
+/* ===== fd-v2.0: race lanes, profiles, typed meals ===== */
+.prof-eduardo .pulseOnly,.prof-eduardo #hdrSend{display:none!important}
+.profChip{width:34px;height:34px;min-width:34px;padding:0;border:0;background:transparent;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.profChip:empty{display:none}
+.av{display:block;border-radius:50%}
+img.av{object-fit:cover;border:2px solid}
+@media (max-width:430px){ .hdr h1{display:none} }
+@media (max-width:410px){ .prof-odisus .profChip{display:none} }   /* Send pill needs the room on narrow iPhones; profile still in Settings */
+.race{padding:8px 12px 6px;cursor:pointer}
+.raceHead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}
+.race.pre .raceHead #raceWhen{color:#ffd60a;font-weight:700}
+.raceLanes{display:flex;flex-direction:column;gap:3px}
+.lane{display:flex;align-items:center;gap:8px}
+.track{position:relative;flex:1;height:34px;border-radius:17px;background:#111;border:1px solid #2c2c2e;overflow:hidden}
+.track::before{content:"";position:absolute;left:10px;right:10px;top:50%;border-top:1px dashed #333}
+.track .fill{position:absolute;left:0;top:0;bottom:0;width:calc(32px + (100% - 32px) * var(--p));background:linear-gradient(90deg,transparent,var(--c));opacity:.28;border-radius:17px}
+.track .racer{position:absolute;top:1px;left:calc((100% - 32px) * var(--p));width:32px;height:32px;display:flex;align-items:center;justify-content:center;transition:left .6s}
+.track .tag{position:absolute;top:50%;transform:translateY(-50%);left:calc(36px + (100% - 32px) * var(--p));font-size:11px;font-weight:800;color:var(--c);letter-spacing:.2px;white-space:nowrap}
+.lane.far .tag{left:auto;right:calc(36px + (100% - 32px) * (1 - var(--p)))}
+.track .flag{position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.8}
+.lpct{min-width:40px;text-align:right;font-size:17px;color:var(--c);font-weight:800}
+.raceHint{font-size:13px;color:#ffd60a;padding:6px 2px}
+.raceHint.sm{font-size:11px;padding:2px}
+.raceKeyHint{font-size:13px;color:#ffd60a;background:#2a2410;border-radius:12px;padding:10px;margin-bottom:10px}
+#raceBig{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.rbRow{background:var(--card2);border-radius:18px;padding:12px;border:1px solid var(--line)}
+.rbHead{display:flex;align-items:center;gap:12px}
+.rbHead > div:nth-child(2){flex:1}
+.rbName{font-size:20px;font-weight:800;color:var(--c)}
+.rbPct{font-size:34px;font-weight:800;color:var(--c);text-align:right;line-height:1}
+.rbPct small{display:block;font-size:11px;color:var(--mut);font-weight:600}
+.rbBar{height:10px;border-radius:5px;background:#000;margin:10px 0;overflow:hidden}
+.rbBar i{display:block;height:100%;width:calc(100% * var(--p));background:var(--c);border-radius:5px}
+.rbStats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}
+.rbStats div{display:flex;flex-direction:column}
+.rbStats b{font-size:17px;color:#fff}
+.rbStats span{font-size:11px;color:var(--mut)}
+.rbRules{margin-top:2px}
+.pickBtns{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.pickBtn{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:18px;background:var(--card2);border:2px solid var(--c);text-align:left;min-height:88px}
+.pickBtn b{display:block;font-size:22px;color:var(--c)}
+.pickBtn small{color:var(--mut);font-size:14px}
+.sheet.pick{align-items:center}
+.profLine{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:15px}
+.tgl{display:flex;gap:12px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.tgl input{width:26px;height:26px;margin-top:2px;accent-color:#3ddc84;flex:none}
+.tgl b{display:block;font-size:16px}
+.tgl small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
+.mealText{width:100%;background:#000;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:17px;color:#fff;resize:vertical;font-family:inherit}
+.food.meal .fn{white-space:normal}
+.mdel{width:36px;height:36px;min-width:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);color:var(--mut)}
+.race{padding:6px 10px 5px}
+.raceLanes{gap:2px}
+.track{height:30px}
+.track .racer{width:28px;height:28px}
+.track .racer .av{width:28px;height:28px}
+.track .fill{width:calc(30px + (100% - 30px) * var(--p))}
+.track .racer{left:calc((100% - 30px) * var(--p))}
+.track .tag{left:calc(33px + (100% - 30px) * var(--p))}
+.lane.far .tag{left:auto;right:calc(33px + (100% - 30px) * (1 - var(--p)))}
+.sheetBtn.primary{background:var(--cal);color:#000;border:0}

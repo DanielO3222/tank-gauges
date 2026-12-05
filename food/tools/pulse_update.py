@@ -23,8 +23,10 @@ import argparse, json, os, subprocess, sys, time
 
 # Since fd-v1.5 Pulse's data lives in the PRIVATE repo DanielO3222/fuel-data, cloned at /workspace/fuel-data.
 # Override with --log PATH or env FUEL_LOG (the repo is the git checkout that contains that file).
-DATA_DIR = os.environ.get("FUEL_DATA_DIR", "/workspace/fuel-data")
-LOG = os.environ.get("FUEL_LOG") or os.path.join(DATA_DIR, "log.json")
+# fd-v2.0: --profile eduardo writes Eduardo's private repo (/workspace/fuel-eduardo) ONLY if his consent flag is on.
+PROFILE = sys.argv[sys.argv.index("--profile") + 1] if "--profile" in sys.argv else "odisus"
+DATA_DIR = (os.environ.get("FUEL_EDUARDO_DIR", "/workspace/fuel-eduardo") if PROFILE == "eduardo" else os.environ.get("FUEL_DATA_DIR", "/workspace/fuel-data"))
+LOG = (os.environ.get("FUEL_LOG") if PROFILE != "eduardo" else None) or os.path.join(DATA_DIR, "log.json")
 if "--log" in sys.argv: LOG = sys.argv[sys.argv.index("--log") + 1]
 LOG = os.path.abspath(LOG)
 REPO = subprocess.run(["git", "-C", os.path.dirname(LOG), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or os.path.dirname(LOG)
@@ -68,6 +70,11 @@ def set_weight(d, date, lb):
 def parse_json(s):
     return json.load(open(s, encoding="utf-8")) if os.path.exists(s) else json.loads(s)
 
+def consent_ok():
+    try:
+        with open(os.path.join(REPO, "pulse-consent.json"), encoding="utf-8") as f: return json.load(f).get("allowed") is True
+    except (OSError, ValueError): return False
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--date"); ap.add_argument("--json"); ap.add_argument("--add-entry", action="append", default=[])
@@ -75,10 +82,13 @@ def main():
     ap.add_argument("--weight", nargs=2, metavar=("DATE", "LB")); ap.add_argument("--show"); ap.add_argument("--clear-day")
     ap.add_argument("--no-push", action="store_true"); ap.add_argument("--no-git", action="store_true")
     ap.add_argument("-m", "--message"); ap.add_argument("--log", help="log.json path (default /workspace/fuel-data/log.json)")
+    ap.add_argument("--profile", choices=["odisus", "eduardo"], default="odisus", help="eduardo = DanielO3222/fuel-eduardo, needs his consent flag")
     a = ap.parse_args()
     if a.show:
+        if PROFILE == "eduardo" and not consent_ok(): sys.exit("Eduardo has not allowed Pulse to see his log.")
         d = load(); print(json.dumps(d["days"].get(a.show, {}), indent=1)); return 0
     if not a.no_git: git("pull", "--rebase", "--autostash", "-q", check=False)
+    if PROFILE == "eduardo" and not consent_ok(): sys.exit("Eduardo has not allowed Pulse to see his log (pulse-consent.json allowed != true). Race progress only.")
     d = load(); date = a.date or (a.weight[0] if a.weight else None) or a.clear_day
     if not date: ap.error("need --date (or --weight / --clear-day)")
     if a.clear_day:

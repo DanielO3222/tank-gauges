@@ -1,21 +1,40 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v1.9";
+const APP_VERSION = "fd-v2.0";
 const TZ = "America/Denver";
-const K_SET = "fd-settings", K_LOG = "fd-log";
 const $ = s => document.querySelector(s);
+/* ---------- profiles (v2.0): each phone locks to one racer ---------- */
+const PROFILES = {
+  odisus:  {name:"Odisus",  color:"#7cc8ff", repo:"DanielO3222/fuel-data",    device:"iPhone"},
+  eduardo: {name:"Eduardo", color:"#3ddc84", repo:"DanielO3222/fuel-eduardo", device:"Android"} };
+const RACE_ORDER = ["odisus", "eduardo"], RACE_REPO = "DanielO3222/fuel-race", RACE_START = "2026-12-07";
+const K_PROF = "fd-profile";
+let PROF = loadJSON(K_PROF);
+// This phone already had Fuel data before profiles existed: it is Odisus's iPhone. Lock it to him, data untouched.
+if (!(PROF && PROFILES[PROF.id]) && ["fd-settings","fd-log","fd-syncq"].some(k => localStorage.getItem(k) !== null)){
+  PROF = {id:"odisus", locked:true, at:new Date().toISOString(), auto:true}; localStorage.setItem(K_PROF, JSON.stringify(PROF)); }
+if (PROF && !PROFILES[PROF.id]) PROF = null;
+const PID = PROF ? PROF.id : null, ME = PID ? PROFILES[PID] : null;
+const NS = PID === "eduardo" ? "fd-eduardo-" : "fd-";            // Odisus keeps the original keys and database
+const DB_NAME = PID === "eduardo" ? "fuel-db-eduardo" : "fuel-db";
+const K_SET = NS + "settings", K_LOG = NS + "log";
 const DEF = { webhookUrl:"", senderKey:"", authHeader:"Authorization", authScheme:"Bearer ", sendMode:"share", shortcutName:"Send to Pulse",
-  heightIn:null, startWeight:null, startDate:null, goalWeight:null, syncKey:"", syncRepo:"DanielO3222/fuel-data",
+  heightIn:null, startWeight:null, startDate:null, goalWeight:null, syncKey:"", syncRepo:ME ? ME.repo : "DanielO3222/fuel-data", raceRepo:RACE_REPO, pulseConsent:false,
   cal:[2200,2400], protein:[160,180], fat:[65,80], carbs:[200,260],
   fiber:30, addedSugar:36, satFat:22, sodium:2300 };
 let S = Object.assign({}, DEF, loadJSON(K_SET) || {});
 if (S.sendMode === "direct" && !S.webhookUrl) S.sendMode = "share";   // v1.0 default -> v1.1 default
-const K_ACT = "fd-act-range";
+const K_ACT = NS + "act-range";
 // start/goal: Settings value if typed, else what Pulse keeps in log.json (keeps personal numbers out of the public code)
-const startW = () => isNum(S.startWeight) ? +S.startWeight : (LOG.start && isNum(LOG.start.lb) ? +LOG.start.lb : null);
-const startD = () => S.startDate || (LOG.start && LOG.start.date) || null;
-const goalW = () => isNum(S.goalWeight) ? +S.goalWeight : (LOG.goal && isNum(LOG.goal.lb) ? +LOG.goal.lb : null);
+// last fallback: this racer's race numbers from the private race config (Eduardo's phone starts with an empty log)
+const myRacer = () => (PID && RACECFG && RACECFG.racers && RACECFG.racers[PID]) || null;
+const startW = () => isNum(S.startWeight) ? +S.startWeight : (LOG.start && isNum(LOG.start.lb) ? +LOG.start.lb : (myRacer() && isNum(myRacer().start) ? +myRacer().start : null));
+const startD = () => S.startDate || (LOG.start && LOG.start.date) || (myRacer() ? (RACECFG.start || RACE_START) : null);
+const goalW = () => isNum(S.goalWeight) ? +S.goalWeight : (LOG.goal && isNum(LOG.goal.lb) ? +LOG.goal.lb : (myRacer() && isNum(myRacer().goal) ? +myRacer().goal : null));
+const heightIn = () => isNum(S.heightIn) && S.heightIn > 0 ? +S.heightIn : (myRacer() && isNum(myRacer().heightIn) ? +myRacer().heightIn : null);
+const K_RACE = NS + "race";
+let RACE = Object.assign({cfg:null, files:{}, at:null, err:"", sig:""}, loadJSON(K_RACE) || {}), RACECFG = RACE.cfg;
 let LOG = (loadJSON(K_LOG) || {}).log || { days:{}, weights:[] }, logAt = (loadJSON(K_LOG) || {}).at || null, online = null;
 let DAYS = {}, PHOTOS = [];           // phone data: DAYS[date] = {date, notes, manual:{}, submittedAt, submittedVia, submittedIds}
 let curDay = null;                     // date open in day view
@@ -45,7 +64,7 @@ function timeOf(iso){ try{ return new Date(iso).toLocaleTimeString("en-US",{time
 /* ---------- IndexedDB ---------- */
 let dbp = null;
 function idb(){ return dbp || (dbp = new Promise((res, rej) => {
-  const r = indexedDB.open("fuel-db", 1);
+  const r = indexedDB.open(DB_NAME, 1);
   r.onupgradeneeded = () => { const db = r.result;
     const p = db.createObjectStore("photos", {keyPath:"id"}); p.createIndex("date", "date");
     db.createObjectStore("days", {keyPath:"date"}); };
@@ -106,7 +125,8 @@ function sumEntries(es){ const t = {calories:0, protein:0, fat:0, carbs:0}; let 
     MICROS.forEach(k => { if (isNum(e[k])){ t[k] = (t[k] || 0) + +e[k]; any = true; } });
   });
   return any ? t : null; }
-function calcBMI(lb){ return (isNum(lb) && isNum(S.heightIn) && S.heightIn > 0) ? 703 * lb / (S.heightIn * S.heightIn) : null; }
+function calcBMI(lb){ const h = heightIn(); return (isNum(lb) && h) ? 703 * lb / (h * h) : null; }
+function mealEntries(x, id){ return x.entries.filter(e => e.mealId === id || e.photoId === id); }
 function merged(date){
   const p = DAYS[date] || {}, man = p.manual || {}, L = (LOG.days || {})[date] || {};
   const m = {}, src = {};
@@ -125,12 +145,13 @@ function merged(date){
   if (L.status === "reviewed") status = "reviewed";
   else if (L.status === "needs-info" || L.status === "question") status = "question";
   else if (p.submittedAt || L.status === "submitted" || L.status === "in-review") status = "submitted";
-  const newSince = p.submittedIds ? photos.filter(x => !p.submittedIds.includes(x.id)).length : 0;
-  return {date, m, src, entries, totals, photos, notes:p.notes || "", status, newSince, pulseNote:L.pulseNote || "", L, p};
+  const meals = (p.meals || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+  const newSince = p.submittedIds ? photos.concat(meals).filter(x => !p.submittedIds.includes(x.id)).length : 0;
+  return {date, m, src, entries, totals, photos, meals, notes:p.notes || "", status, newSince, pulseNote:L.pulseNote || "", L, p};
 }
 const STATUS_TXT = {none:"Not sent", submitted:"Submitted", reviewed:"Reviewed", question:"Pulse has a question"};
-function weightSeries(){
-  const w = {}; if (isNum(startW()) && startD()) w[startD()] = startW();
+function weightSeries(withStart = true){
+  const w = {}; if (withStart && isNum(startW()) && startD()) w[startD()] = startW();
   (LOG.weights || []).forEach(x => { if (isNum(x.lb)) w[x.date] = +x.lb; });
   Object.entries(LOG.days || {}).forEach(([d, x]) => { if (isNum(x.weight)) w[d] = +x.weight; });
   Object.values(DAYS).forEach(x => { if (x.manual && isNum(x.manual.weight)) w[x.date] = +x.manual.weight; });
@@ -214,7 +235,7 @@ function renderWeight(){
   $("#wStart").textContent = "Start " + fmt(start, 1) + (startD() ? " · " + fmtD(startD(), {month:"short", day:"numeric"}) : "");
   $("#wGoal").textContent = "Goal " + fmt(goal, 0);
   // chart: scale weight dots + smoothed trend (EMA), last 60 days
-  const W = 340, H = 92, P = {l:30, r:8, t:6, b:16};
+  const W = 340, H = 64, P = {l:30, r:8, t:5, b:14};   // v2.0: squeezed to make room for the race
   const pts = ws.filter(x => x.date >= addDays(sd, -60));
   if (!pts.length){ $("#wChart").innerHTML = ""; return; }
   const d0 = dObj(pts[0].date).getTime(), d1 = Math.max(dObj(sd).getTime(), d0 + 864e5);
@@ -232,7 +253,7 @@ function renderWeight(){
 
 function renderStats(){
   const asOf = l => l ? (l.date === today() ? "today" : l.date === sel() ? shortD(l.date) : fmtD(l.date, {month:"short", day:"numeric"})) + (l.src === "auto" ? " · from height" : "") : "enter in day view";
-  const b = latest("bmi"); $("#bmi").textContent = b ? fmt(b.v, 1) : "—"; $("#bmiSub").textContent = b ? asOf(b) : (isNum(S.heightIn) ? "log a weight" : "add height in Settings");
+  const b = latest("bmi"); $("#bmi").textContent = b ? fmt(b.v, 1) : "—"; $("#bmiSub").textContent = b ? asOf(b) : (heightIn() ? "log a weight" : "add height in Settings");
   const f = latest("bodyFat"); $("#bf").textContent = f ? fmt(f.v, 1) + "%" : "—"; $("#bfSub").textContent = asOf(f);
   const m = latest("muscle"); $("#mu").textContent = m ? fmt(m.v, 1) + "%" : "—"; $("#muSub").textContent = asOf(m);
 }
@@ -265,8 +286,13 @@ async function foodRows(x, includePhotos = true){
     const mac = es.length ? `P ${fmt(es.reduce((s,e)=>s+(+e.protein||0),0))} · F ${fmt(es.reduce((s,e)=>s+(+e.fat||0),0))} · C ${fmt(es.reduce((s,e)=>s+(+e.carbs||0),0))}` : timeOf(p.takenAt);
     rows.push(`<div class="food"><img src="${u}" alt=""><div><div class="fn">${name}</div><div class="fm">${mac}</div></div><div class="kc">${kc === null ? "" : fmt(kc)}</div></div>`);
   }
-  const ids = new Set(x.photos.map(p => p.id));
-  x.entries.filter(e => !e.photoId || !ids.has(e.photoId)).forEach(e => {
+  for (const ml of x.meals){ const es = mealEntries(x, ml.id);
+    const kc = es.length ? es.reduce((s, e) => s + (+e.calories || 0), 0) : null;
+    const sub = es.length ? esc(es.map(e => e.food).join(", ")) + ` · P ${fmt(es.reduce((s,e)=>s+(+e.protein||0),0))}` : timeOf(ml.at) + ' · <span class="muted">Waiting for Pulse</span>';
+    rows.push(`<div class="food meal"><div class="ph">✍️</div><div><div class="fn">${esc(ml.text)}</div><div class="fm">${sub}</div></div><div class="kc">${kc === null ? "" : fmt(kc)}</div></div>`);
+  }
+  const ids = new Set(x.photos.map(p => p.id).concat(x.meals.map(m => m.id)));
+  x.entries.filter(e => !(e.photoId && ids.has(e.photoId)) && !(e.mealId && ids.has(e.mealId))).forEach(e => {
     rows.push(`<div class="food"><div class="ph">🍽️</div><div><div class="fn">${esc(e.food || "Food")}</div><div class="fm">P ${fmt(e.protein)} · F ${fmt(e.fat)} · C ${fmt(e.carbs)}${e.note ? " · " + esc(e.note) : ""}</div></div><div class="kc">${fmt(e.calories)}</div></div>`);
   });
   return rows;
@@ -274,7 +300,7 @@ async function foodRows(x, includePhotos = true){
 async function renderToday(){
   const sd = sel(), x = merged(sd), rows = await foodRows(x, true);
   $("#foodLbl").textContent = sd === today() ? "Today's food" : "Food · " + shortD(sd);
-  $("#todayList").innerHTML = rows.length ? rows.join("") : `<div class="empty">No food ${sd === today() ? "yet today" : "logged " + shortD(sd)}. Tap <b>+</b> to add a photo.</div>`;
+  $("#todayList").innerHTML = rows.length ? rows.join("") : `<div class="empty">No food ${sd === today() ? "yet today" : "logged " + shortD(sd)}. Tap <b>+</b> to add a photo or write it down.</div>`;
 }
 
 let prepT = null;
@@ -283,7 +309,7 @@ function render(){
   $("#hdrDate").textContent = shortD(sd); $("#hdrDate").classList.toggle("past", !isT);
   $("#hdrDate").setAttribute("aria-label", isT ? "Showing today" : "Showing " + fmtD(sd, {weekday:"long", month:"long", day:"numeric"}) + ". Tap to jump to today");
   $("#hdrNext").disabled = isT;
-  renderMicros(); renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
+  renderRace(); renderMicros(); renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
   clearTimeout(prepT); prepT = setTimeout(() => prepShare(sel()), 150);   // share sheet needs files ready at tap time
   paintSync();
   if (curDay) renderDay();
@@ -297,7 +323,7 @@ function fillDayInputs(){
   $("#notes").value = p.notes || ""; $("#noteSaved").textContent = "";
   FIELDS.forEach(f => { const el = $("#m_" + f); el.value = isNum(p.manual[f]) ? p.manual[f] : "";
     el.placeholder = x.src[f] === "pulse" ? "Pulse: " + x.m[f] : (f === "bmi" && x.src.bmi === "auto" ? "auto " + fmt(x.m.bmi, 1) : ""); });
-  $("#bmiHint").textContent = isNum(S.heightIn) ? "auto" : "";
+  $("#bmiHint").textContent = heightIn() ? "auto" : "";
 }
 async function renderDay(){
   const d = curDay, x = merged(d), t = today();
@@ -322,9 +348,12 @@ async function renderDay(){
     cards.push(`<div class="pcard"><img src="${u}" alt="" data-view="${p.id}"><span class="tm">${timeOf(p.takenAt)}</span><button class="del" data-del="${p.id}" aria-label="Delete photo">✕</button><div class="pi">${info}</div></div>`);
   }
   if (curDay !== d) return;
-  $("#photoGrid").innerHTML = cards.length ? cards.join("") : '<div class="empty" style="grid-column:1/-1">No photos for this day yet.</div>';
-  const ids = new Set(x.photos.map(p => p.id));
-  const extra = x.entries.filter(e => !e.photoId || !ids.has(e.photoId));
+  $("#photoGrid").innerHTML = cards.length ? cards.join("") : (x.meals.length ? "" : '<div class="empty" style="grid-column:1/-1">Nothing logged for this day yet.</div>');
+  $("#mealList").innerHTML = x.meals.map(ml => { const es = mealEntries(x, ml.id);
+    const info = es.length ? es.map(e => `${esc(e.food)} · ${fmt(e.calories)} kcal · P ${fmt(e.protein)}`).join("<br>") : (x.status === "none" ? "Not sent yet" : "Waiting for Pulse");
+    return `<div class="food meal"><div class="ph">✍️</div><div><div class="fn">${esc(ml.text)}</div><div class="fm">${timeOf(ml.at)} · ${info}</div></div><button class="mdel" data-delmeal="${esc(ml.id)}" aria-label="Delete typed meal">✕</button></div>`; }).join("");
+  const ids = new Set(x.photos.map(p => p.id).concat(x.meals.map(m => m.id)));
+  const extra = x.entries.filter(e => !(e.photoId && ids.has(e.photoId)) && !(e.mealId && ids.has(e.mealId)));
   $("#otherEntries").innerHTML = extra.length ? '<div class="label">Other items</div>' + extra.map(e => `<div class="food"><div class="ph">🍽️</div><div><div class="fn">${esc(e.food || "Food")}</div><div class="fm">P ${fmt(e.protein)} · F ${fmt(e.fat)} · C ${fmt(e.carbs)}${e.note ? " · " + esc(e.note) : ""}</div></div><div class="kc">${fmt(e.calories)}</div></div>`).join("") : "";
   const p = DAYS[d] || {};
   const verb = syncOn() ? "Ping Pulse" : "Send to Pulse";
@@ -352,6 +381,8 @@ $("#dayNext").onclick = () => { if (curDay < today()) openDay(addDays(curDay, 1)
 $("#dayAdd").onclick = () => openAdd();
 $("#photoGrid").addEventListener("click", async e => {
   const del = e.target.closest("[data-del]"), v = e.target.closest("[data-view]");
+  const dm = e.target.closest("[data-delmeal]");
+  if (dm){ if (!confirm("Delete this typed meal?")) return; const pd = phoneDay(curDay); pd.meals = (pd.meals || []).filter(m => m.id !== dm.dataset.delmeal); await savePhoneDay(curDay); render(); return; }
   if (del){ if (!confirm("Delete this photo?")) return; await idbDel("photos", del.dataset.del); PHOTOS = PHOTOS.filter(p => p.id !== del.dataset.del); syncQ({t:"delphoto", id:del.dataset.del, date:curDay}); syncQ({t:"day", date:curDay}); renderDay(); prepShare(curDay); return; }
   if (v){ $("#viewImg").src = await photoURL(v.dataset.view, "full"); $("#viewer").hidden = false; }
 });
@@ -364,6 +395,20 @@ $("#addCancel").onclick = () => $("#addSheet").hidden = true;
 $("#addSheet").onclick = e => { if (e.target.id === "addSheet") $("#addSheet").hidden = true; };
 $("#takePhoto").onclick = () => { $("#addSheet").hidden = true; $("#camIn").click(); };
 $("#pickPhoto").onclick = () => { $("#addSheet").hidden = true; $("#libIn").click(); };
+/* typed meals (v2.0): saved on the day like photos, synced in days/<date>.json, queued for Pulse review */
+let mealDay = null;
+$("#writeFood").onclick = () => { mealDay = curDay || sel(); $("#addSheet").hidden = true;
+  $("#mealTitle").textContent = "Write down your food · " + dayLabel(mealDay); $("#mealText").value = ""; $("#mealSheet").hidden = false; setTimeout(() => $("#mealText").focus(), 50); };
+$("#mealCancel").onclick = () => $("#mealSheet").hidden = true;
+$("#mealSheet").onclick = e => { if (e.target.id === "mealSheet") $("#mealSheet").hidden = true; };
+async function addMeal(text, date){
+  text = String(text || "").trim(); if (!text) return null;
+  const p = phoneDay(date), now = new Date();
+  const ml = {id:"m" + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6), at:nowLocalISO(), text:text.slice(0, 2000)};
+  p.meals = (p.meals || []).concat(ml); await savePhoneDay(date); render(); if (curDay) prepShare(curDay); return ml;
+}
+$("#mealSave").onclick = async () => { const t = $("#mealText").value; if (!t.trim()){ toast("Type what you ate first"); return; }
+  await addMeal(t, mealDay || sel()); $("#mealSheet").hidden = true; toast("Saved to " + dayLabel(mealDay || sel()) + (syncOn() ? " · syncing" : "")); };
 ["#camIn", "#libIn"].forEach(s => $(s).addEventListener("change", async e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) await addFiles(fs, curDay || sel()); if (curDay) prepShare(curDay); }));
 
 /* ---------- submit to Pulse ---------- */
@@ -384,13 +429,13 @@ async function buildPayload(date){
   }
   const manual = {}; FIELDS.forEach(f => manual[f] = isNum(p.manual[f]) ? +p.manual[f] : null);
   return {app:"food-tracker", version:APP_VERSION, date, tz:TZ, sentAt:nowLocalISO(), notes:p.notes || "", manual,
-    heightIn: isNum(S.heightIn) ? +S.heightIn : null, photos};
+    heightIn: heightIn(), meals:(p.meals || []).map(m => ({id:m.id, at:m.at, text:m.text})), photos};
 }
-async function markSent(date, via, ids){ const p = phoneDay(date); p.submittedAt = new Date().toISOString(); p.submittedVia = via; p.submittedIds = ids; await savePhoneDay(date); render(); }
+async function markSent(date, via, ids){ const p = phoneDay(date); ids = (ids || []).concat((p.meals || []).map(m => m.id)); p.submittedAt = new Date().toISOString(); p.submittedVia = via; p.submittedIds = ids; await savePhoneDay(date); render(); }
 let sending = false;
 function sendMode(){ return S.sendMode === "shortcut" ? "shortcut" : (S.sendMode === "direct" && S.webhookUrl && S.senderKey) ? "direct" : "share"; }
 let failDay = null;
-function dayHasContent(d){ const p = DAYS[d] || {}; return photosOn(d).length > 0 || !!(p.notes || "").trim() || FIELDS.some(f => p.manual && isNum(p.manual[f])); }
+function dayHasContent(d){ const p = DAYS[d] || {}; return photosOn(d).length > 0 || (p.meals || []).length > 0 || !!(p.notes || "").trim() || FIELDS.some(f => p.manual && isNum(p.manual[f])); }
 // One send path for both the header pill (today) and the day view button. Must be called straight from the tap.
 function sendDay(d, btn){
   if (sending) return; failDay = d;
@@ -451,11 +496,11 @@ function viaShortcut(d){
 const shareCache = {};
 async function shareParts(d){
   const x = merged(d), p = phoneDay(d), files = [];
-  if (syncOn()) return {files, title:"Fuel " + d, text:`Fuel: please review ${fmtD(d,{weekday:"short",month:"short",day:"numeric"})} (${d}). Everything is synced to ${S.syncRepo}: ${x.photos.length} photo${x.photos.length === 1 ? "" : "s"}${p.notes ? ", notes" : ""}.`};
+  if (syncOn()) return {files, title:"Fuel " + d, text:`Fuel: please review ${fmtD(d,{weekday:"short",month:"short",day:"numeric"})} (${d}). Everything is synced to ${S.syncRepo}: ${x.photos.length} photo${x.photos.length === 1 ? "" : "s"}${x.meals.length ? ", " + x.meals.length + " typed meal" + (x.meals.length === 1 ? "" : "s") : ""}${p.notes ? ", notes" : ""}.`};
   for (const ph of x.photos){ const rec = await idbGet("photos", ph.id); if (rec) files.push(new File([rec.small || rec.full], ph.id + ".jpg", {type:"image/jpeg"})); }
   const man = FIELDS.filter(f => isNum(p.manual[f])).map(f => ({weight:"Weight lb",bmi:"BMI",bodyFat:"Body fat %",muscle:"Muscle %",steps:"Steps",activeCal:"Move cal",exerciseMin:"Exercise min",distanceMi:"Distance mi",standHrs:"Stand hrs"})[f] + ": " + p.manual[f]);
   const text = `Food log for ${fmtD(d,{weekday:"short",month:"short",day:"numeric",year:"numeric"})} (${d}), ${files.length} photo${files.length === 1 ? "" : "s"}.\n` +
-    (p.notes ? "Notes: " + p.notes + "\n" : "") + (man.length ? man.join(" · ") + "\n" : "") + (files.length ? "Photo ids: " + x.photos.map(x => x.id).join(", ") : "");
+    (p.notes ? "Notes: " + p.notes + "\n" : "") + (x.meals.length ? "Typed meals:\n" + x.meals.map(m => "- " + timeOf(m.at) + ": " + m.text).join("\n") + "\n" : "") + (man.length ? man.join(" · ") + "\n" : "") + (files.length ? "Photo ids: " + x.photos.map(x => x.id).join(", ") : "");
   return {files, text, title:"Food log " + d};
 }
 async function prepShare(d){ try{ shareCache[d] = await shareParts(d); }catch(e){} }
@@ -476,10 +521,11 @@ $("#failClose").onclick = () => $("#failSheet").hidden = true;
 /* ---------- two-way sync with the PRIVATE repo (GitHub Contents API) ----------
    Phone (IndexedDB) stays the source of truth. Each change queues an op; the queue is pushed (debounced) to
    <repo>/days/<date>.json and <repo>/photos/<date>/<id>.jpg. Pulse writes <repo>/log.json; we read it back. */
-const K_Q = "fd-syncq", K_SHA = "fd-sha";
+const K_Q = NS + "syncq", K_SHA = NS + "sha";
 let SQ = loadJSON(K_Q) || [], SHA = loadJSON(K_SHA) || {}, syncState = "off", syncMsg = "", syncAt = null, syncBusy = false, syncT = null, retryT = null, logSrc = null;
 const syncOn = () => !!(S.syncKey && S.syncRepo);
-const ghURL = p => "https://api.github.com/repos/" + S.syncRepo.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "") + "/contents/" + p;
+const repoOf = r => String(r || "").trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, "");
+const ghURL = (p, repo) => "https://api.github.com/repos/" + repoOf(repo || S.syncRepo) + "/contents/" + p;
 const ghH = (extra) => Object.assign({"Authorization":"Bearer " + S.syncKey.trim(), "X-GitHub-Api-Version":"2022-11-28", "Accept":"application/vnd.github+json"}, extra || {});
 function saveQ(){ localStorage.setItem(K_Q, JSON.stringify(SQ)); localStorage.setItem(K_SHA, JSON.stringify(SHA)); }
 function syncQ(op){
@@ -491,13 +537,13 @@ function syncQ(op){
 }
 function syncAll(){ Object.keys(DAYS).forEach(d => syncQ({t:"day", date:d})); PHOTOS.forEach(p => syncQ({t:"photo", id:p.id, date:p.date})); }
 const strB64 = s => b64(new Blob([s], {type:"text/plain"}));
-async function ghSha(path){ const r = await fetch(ghURL(path) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"}); if (r.status === 404) return null; if (!r.ok) throw httpErr(r); return (await r.json()).sha; }
+async function ghSha(path, repo){ const r = await fetch(ghURL(path, repo) + "?t=" + Date.now(), {headers:ghH(), cache:"no-store"}); if (r.status === 404) return null; if (!r.ok) throw httpErr(r); return (await r.json()).sha; }
 function httpErr(r){ const e = new Error("HTTP " + r.status); e.status = r.status; return e; }
-async function ghPut(path, b64data, msg, once){
+async function ghPut(path, b64data, msg, once, repo){
   const body = {message:msg, content:b64data}; if (SHA[path]) body.sha = SHA[path];
-  const r = await fetch(ghURL(path), {method:"PUT", headers:ghH({"Content-Type":"application/json"}), body:JSON.stringify(body)});
+  const r = await fetch(ghURL(path, repo), {method:"PUT", headers:ghH({"Content-Type":"application/json"}), body:JSON.stringify(body)});
   if (r.ok){ SHA[path] = (await r.json()).content.sha; return; }
-  if ((r.status === 409 || r.status === 422) && !once){ SHA[path] = await ghSha(path); if (!SHA[path]) delete SHA[path]; return ghPut(path, b64data, msg, true); }
+  if ((r.status === 409 || r.status === 422) && !once){ SHA[path] = await ghSha(path, repo); if (!SHA[path]) delete SHA[path]; return ghPut(path, b64data, msg, true, repo); }
   throw httpErr(r);
 }
 async function ghDel(path, msg){
@@ -508,11 +554,12 @@ async function ghDel(path, msg){
 function dayDoc(date){
   const p = DAYS[date] || {}, man = {}; FIELDS.forEach(f => man[f] = isNum((p.manual || {})[f]) ? +p.manual[f] : null);
   return {schema:1, app:"fuel", version:APP_VERSION, date, updatedAt:p.updatedAt || nowLocalISO(), notes:p.notes || "", manual:man,
-    heightIn: isNum(S.heightIn) ? +S.heightIn : null, submittedAt:p.submittedAt || null, submittedVia:p.submittedVia || null,
-    photos: photosOn(date).map(x => ({id:x.id, takenAt:x.takenAt, path:"photos/" + date + "/" + x.id + ".jpg"}))};
+    heightIn: heightIn(), submittedAt:p.submittedAt || null, submittedVia:p.submittedVia || null,
+    photos: photosOn(date).map(x => ({id:x.id, takenAt:x.takenAt, path:"photos/" + date + "/" + x.id + ".jpg"})),
+    meals: (p.meals || []).map(m => ({id:m.id, at:m.at, text:m.text}))};
 }
 async function runSync(){
-  if (!syncOn() || syncBusy) return; if (!SQ.length){ syncState = "ok"; paintSync(); return; }
+  if (!syncOn() || syncBusy) return; if (!SQ.length){ syncState = "ok"; paintSync(); raceWrite(); return; }
   if (navigator.onLine === false){ syncState = "offline"; paintSync(); return; }
   syncBusy = true; syncState = "syncing"; paintSync(); clearTimeout(retryT);
   try{
@@ -521,6 +568,7 @@ async function runSync(){
       if (op.t === "day") await ghPut("days/" + op.date + ".json", await strB64(JSON.stringify(dayDoc(op.date), null, 1)), "Fuel app: day " + op.date);
       else if (op.t === "photo"){ const rec = await idbGet("photos", op.id);
         if (rec) await ghPut("photos/" + op.date + "/" + op.id + ".jpg", await b64(rec.full || rec.small), "Fuel app: photo " + op.id); }
+      else if (op.t === "consent"){ if (PID === "eduardo") await ghPut("pulse-consent.json", await strB64(JSON.stringify(consentDoc(), null, 1)), "Fuel app: Pulse consent " + (S.pulseConsent ? "ON" : "OFF")); }
       else if (op.t === "delphoto") await ghDel("photos/" + op.date + "/" + op.id + ".jpg", "Fuel app: delete photo " + op.id);
       SQ.shift(); saveQ();
     }
@@ -531,7 +579,10 @@ async function runSync(){
     else { syncState = "offline"; syncMsg = ""; retryT = setTimeout(runSync, 60000); }
   } finally { syncBusy = false; saveQ(); paintSync(); }
   if (SQ.length && syncState === "ok") runSync();
+  else if (syncState === "ok") raceWrite();
 }
+const consentDoc = () => ({allowed: !!S.pulseConsent, updatedAt: nowLocalISO(), by:"Eduardo (Fuel app setting)", app:APP_VERSION});
+function syncAllOps(){ syncAll(); if (PID === "eduardo") syncQ({t:"consent", date:"flag"}); }
 function syncText(){
   if (!syncOn()) return "Sync off · add a Sync key in Settings";
   if (syncState === "syncing") return "Syncing… (" + SQ.length + ")";
@@ -565,6 +616,7 @@ async function refresh(){
   }
   if (got){ LOG = got; LOG.days = LOG.days || {}; logAt = Date.now(); online = true; localStorage.setItem(K_LOG, JSON.stringify({log:LOG, at:logAt})); }
   else online = keepCache ? true : false;
+  await raceRefresh();
   render(); if (curDay) fillDayInputsKeepFocus();
   if (syncOn()) runSync();
   return got ? logSrc : keepCache ? "cache" : null;
@@ -613,12 +665,13 @@ pullToRefresh($("#day"), () => $("#day").scrollTop);
 function fillDayInputsKeepFocus(){ const a = document.activeElement; if (a && (a.id === "notes" || (a.id || "").startsWith("m_"))) return; fillDayInputs(); }
 
 /* ---------- settings ---------- */
-const SF = ["webhookUrl","senderKey","authHeader","authScheme","sendMode","shortcutName","startWeight","startDate","goalWeight","syncKey","syncRepo"];
+const SF = ["webhookUrl","senderKey","authHeader","authScheme","sendMode","shortcutName","startWeight","startDate","goalWeight","syncKey","syncRepo","raceRepo"];
 function openSettings(){
   SF.forEach(k => $("#s_" + k).value = S[k] ?? "");
   $("#s_heightFt").value = isNum(S.heightIn) ? Math.floor(S.heightIn / 12) : ""; $("#s_heightIn").value = isNum(S.heightIn) ? +(S.heightIn % 12).toFixed(1) : "";
   ["cal","protein","fat","carbs"].forEach(k => { $("#s_" + k + "0").value = S[k][0]; $("#s_" + k + "1").value = S[k][1]; });
-  $("#setVer").textContent = "Fuel · " + APP_VERSION; setStatus(); $("#setSheet").hidden = false;
+  $("#s_pulseConsent").checked = !!S.pulseConsent; paintProfileSettings();
+  $("#setVer").textContent = "Fuel · " + APP_VERSION + " · " + (ME ? ME.name : "no profile"); setStatus(); $("#setSheet").hidden = false;
 }
 function setStatus(){ $("#setStatus").textContent = (online ? "Pulse data synced " : online === false ? "Offline · Pulse data from " : "Pulse data ") + (logAt ? new Date(logAt).toLocaleString("en-US",{timeZone:TZ,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "not loaded yet"); }
 function readSettings(){
@@ -627,13 +680,16 @@ function readSettings(){
   S.heightIn = (isNum(ft) || isNum(inch)) ? (+ft || 0) * 12 + (+inch || 0) : null; if (S.heightIn === 0) S.heightIn = null;
   ["cal","protein","fat","carbs"].forEach(k => { const a = $("#s_" + k + "0").value, b = $("#s_" + k + "1").value;
     if (isNum(a) && isNum(b)) S[k] = [Math.min(+a, +b), Math.max(+a, +b)]; });
+  if (!S.raceRepo) S.raceRepo = RACE_REPO;
+  const consent = $("#s_pulseConsent").checked; if (PID === "eduardo" && consent !== !!S.pulseConsent){ S.pulseConsent = consent; syncQ({t:"consent", date:"flag"});
+    toast(consent ? "Pulse can now see your full log" : "Pulse sees only your race progress"); }
   const wasOn = readSettings.lastOn; saveSettings(); render(); readSettings.lastOn = syncOn();
-  if (syncOn() && !wasOn){ syncState = "pending"; syncAll(); refresh(); }   // key just added: backfill everything
+  if (syncOn() && !wasOn){ syncState = "pending"; syncAllOps(); refresh(); }   // key just added: backfill everything
 }
 $("#setSheet").addEventListener("change", readSettings);
 $("#setSheet").addEventListener("input", e => { if (["s_senderKey","s_webhookUrl"].includes(e.target.id)) readSettings(); });
 $("#showSync").onclick = e => { e.preventDefault(); const k = $("#s_syncKey"); k.type = k.type === "password" ? "text" : "password"; $("#showSync").textContent = k.type === "password" ? "Show" : "Hide"; };
-$("#syncNow").onclick = e => { e.preventDefault(); readSettings(); if (!syncOn()){ toast("Paste the Sync key first"); return; } syncAll(); refresh(); toast("Syncing everything…"); };
+$("#syncNow").onclick = e => { e.preventDefault(); readSettings(); if (!syncOn()){ toast("Paste the Sync key first"); return; } syncAllOps(); refresh(); toast("Syncing everything…"); };
 $("#showKey").onclick = e => { e.preventDefault(); const k = $("#s_senderKey"); k.type = k.type === "password" ? "text" : "password"; $("#showKey").textContent = k.type === "password" ? "Show" : "Hide"; };
 $("#settingsBtn").onclick = openSettings;
 $("#setClose").onclick = () => { readSettings(); $("#setSheet").hidden = true; };
@@ -641,6 +697,147 @@ let swReg = null;
 $("#setRefresh").onclick = async () => { const b = $("#setRefresh"); b.disabled = true; b.textContent = "Refreshing…";
   try{ if (swReg) await swReg.update(); }catch(e){}
   await refresh(); setStatus(); b.disabled = false; b.textContent = "Refresh"; toast(online ? "Up to date" : "Offline — showing saved data"); };
+
+/* ---------- race (v2.0) ----------
+   Lane = percent of own goal lost (race start -> goal), from a 7-day average weight, clamped 0-100.
+   Goal is floored at BMI 18.5. Each phone writes only race/<id>.json to the race repo; never food or calories. */
+const RACE_KEYS = ["schema","racer","name","start","goal","goalUsed","avg7","avgDays","asOf","stale","pct","lost","toGo","avatar","updatedAt","version"];
+const r1 = v => Math.round(v * 10) / 10;
+function raceCalc(series, r, asOf){
+  const floor = isNum(r.heightIn) && r.heightIn > 0 ? 18.5 * r.heightIn * r.heightIn / 703 : 0;
+  const goalUsed = r1(Math.max(+r.goal, floor)), start = +r.start, from = addDays(asOf, -6);
+  const win = series.filter(w => w.date >= from && w.date <= asOf && isNum(w.lb));
+  let avg = null, stale = false;
+  if (win.length) avg = win.reduce((s, w) => s + +w.lb, 0) / win.length;
+  else { const prev = series.filter(w => w.date <= asOf && isNum(w.lb)); if (prev.length){ avg = +prev[prev.length - 1].lb; stale = true; } }
+  const span = start - goalUsed;
+  if (avg === null) return {start, goal:+r.goal, goalUsed, avg7:null, avgDays:0, stale:true, pct:0, lost:0, toGo:r1(Math.max(0, span))};
+  const pct = span > 0 ? Math.max(0, Math.min(100, (start - avg) / span * 100)) : 0;
+  return {start, goal:+r.goal, goalUsed, avg7:r1(avg), avgDays:win.length, stale, pct:r1(pct), lost:r1(start - avg), toGo:r1(Math.max(0, avg - goalUsed))};
+}
+// My weigh-ins only (no personal-start placeholder), for the race
+function myWeighIns(){ return weightSeries(false); }
+function raceEntry(){
+  const r = myRacer(); if (!r) return null;
+  const c = raceCalc(myWeighIns(), r, today());
+  const e = {schema:1, racer:PID, name:ME.name, start:c.start, goal:c.goal, goalUsed:c.goalUsed, avg7:c.avg7, avgDays:c.avgDays, asOf:today(), stale:c.stale,
+    pct:c.pct, lost:c.lost, toGo:c.toGo, avatar:{type:"svg", color:r.color || ME.color, url:r.avatarUrl || null}, updatedAt:nowLocalISO(), version:APP_VERSION};
+  Object.keys(e).forEach(k => { if (!RACE_KEYS.includes(k)) delete e[k]; });   // privacy allow-list: race fields only
+  return e;
+}
+const raceGet = async p => { const r = await fetch(ghURL(p, S.raceRepo || RACE_REPO) + "?t=" + Date.now(), {headers:ghH({"Accept":"application/vnd.github.raw+json"}), cache:"no-store"});
+  if (r.ok) return r.json(); throw httpErr(r); };
+async function raceRefresh(){
+  if (!PID) return;
+  if (!syncOn()){ RACE.err = "nokey"; return; }
+  try{
+    const cfg = await raceGet("race/config.json"); RACE.cfg = RACECFG = cfg; RACE.err = "";
+    for (const id of Object.keys(cfg.racers || {})){
+      try{ RACE.files[id] = await raceGet("race/" + id + ".json"); }catch(e){ if (e.status !== 404) throw e; }
+    }
+    RACE.at = Date.now();
+  }catch(e){ RACE.err = (e.status === 401 || e.status === 403 || e.status === 404) ? "noaccess" : "offline"; }
+  localStorage.setItem(K_RACE, JSON.stringify(RACE));
+}
+let raceBusy = false;
+async function raceWrite(){
+  if (raceBusy || !syncOn() || !PID || !RACECFG || RACE.err === "noaccess") return;
+  const e = raceEntry(); if (!e) return;
+  const sig = JSON.stringify(Object.assign({}, e, {updatedAt:0, version:0}));
+  const path = "race/" + PID + ".json";
+  if (sig === RACE.sig && RACE.files[PID]) return;   // unchanged: no commit
+  raceBusy = true;
+  try{
+    await ghPut(path, await strB64(JSON.stringify(e, null, 1)), "Fuel app: race progress " + PID, false, S.raceRepo || RACE_REPO);
+    RACE.sig = sig; RACE.files[PID] = e; localStorage.setItem(K_RACE, JSON.stringify(RACE)); saveQ();
+  }catch(err){ if (err.status === 401 || err.status === 403 || err.status === 404){ RACE.err = "noaccess"; localStorage.setItem(K_RACE, JSON.stringify(RACE)); renderRace(); } }
+  finally{ raceBusy = false; }
+}
+function racerData(id){
+  const r = RACECFG && RACECFG.racers && RACECFG.racers[id]; if (!r) return null;
+  if (id === PID){ const e = raceEntry(); return Object.assign({}, e, {updatedAt:(RACE.files[id] || {}).updatedAt || e.updatedAt, local:true}); }
+  const f = RACE.files[id];
+  return f ? f : {racer:id, name:r.name, start:r.start, goal:r.goal, pct:0, lost:0, avg7:null, toGo:null, missing:true};
+}
+// Generic big-head cartoon racer. Swap for a photo by setting avatarUrl on the racer in race/config.json.
+function avatarHTML(id, size){
+  const r = (RACECFG && RACECFG.racers && RACECFG.racers[id]) || {}, P = PROFILES[id] || {}, col = r.color || P.color || "#999";
+  const url = r.avatarUrl || ((RACE.files[id] || {}).avatar || {}).url;
+  if (url) return `<img class="av" src="${esc(url)}" alt="${esc(r.name || P.name)}" style="width:${size}px;height:${size}px;border-color:${col}">`;
+  const hair = id === "eduardo" ? `<path d="M7.5 15.5C7 7 13 3.5 20 3.5S33 7 32.5 15.5c-2-4-6-5.5-12.5-5.5S9.5 11.5 7.5 15.5z" fill="#3a2a1c"/>`
+    : `<path d="M7 15C7 7.5 13 3 20 3s13 4.5 13 12c-3-3.5-7-4.5-13-4.5S10 11.5 7 15z" fill="#2b2b2b"/>`;
+  return `<svg class="av" viewBox="0 0 40 40" width="${size}" height="${size}" aria-hidden="true">
+    <ellipse cx="20" cy="38" rx="10" ry="2" fill="#000" opacity=".45"/>
+    <path d="M11 39c0-6 4-9.5 9-9.5s9 3.5 9 9.5z" fill="${col}"/>
+    <circle cx="20" cy="16" r="13" fill="#f1c7a1"/>${hair}
+    <path d="M6.5 16.5c0-1 .6-2 1.6-2" stroke="${col}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="6" y="11.5" width="28" height="4" rx="2" fill="${col}"/>
+    <circle cx="15" cy="18.5" r="2" fill="#111"/><circle cx="25" cy="18.5" r="2" fill="#111"/>
+    <circle cx="15.6" cy="17.9" r=".6" fill="#fff"/><circle cx="25.6" cy="17.9" r=".6" fill="#fff"/>
+    <path d="M14.5 23q5.5 4.5 11 0" stroke="#111" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
+}
+function raceStatus(){
+  const st = (RACECFG && RACECFG.start) || RACE_START, t = today();
+  const days = Math.round((dObj(st) - dObj(t)) / 864e5);
+  if (days > 0) return {pre:true, txt:`Starts ${fmtD(st,{weekday:"short",month:"short",day:"numeric"})} · ${days === 1 ? "tomorrow" : "in " + days + " days"}`};
+  return {pre:false, txt: days === 0 ? "Race day 1 · go!" : "Day " + (1 - days)};
+}
+const raceHint = () => !syncOn() ? "Add your Sync key in Settings to join the race"
+  : RACE.err === "noaccess" ? "Add fuel-race to your Sync key to see the race (Settings › Race)" : RACE.err === "offline" && !RACECFG ? "Offline · race loads when you're back online" : "Loading race…";
+function renderRace(){
+  const card = $("#raceCard"); if (!card || !PID) return;
+  const rs = raceStatus();
+  $("#raceWhen").textContent = rs.txt; card.classList.toggle("pre", rs.pre);
+  if (!RACECFG){ $("#raceLanes").innerHTML = `<div class="raceHint">${esc(raceHint())}</div>`; return; }
+  const ids = RACE_ORDER.filter(id => RACECFG.racers && RACECFG.racers[id]).concat(Object.keys(RACECFG.racers || {}).filter(id => !RACE_ORDER.includes(id)));
+  $("#raceLanes").innerHTML = ids.map(id => { const d = racerData(id), r = RACECFG.racers[id], col = r.color || (PROFILES[id] || {}).color;
+    const pct = d && isNum(d.pct) ? Math.max(0, Math.min(100, +d.pct)) : 0;
+    return `<div class="lane${id === PID ? " me" : ""}${pct >= 70 ? " far" : ""}" style="--c:${esc(col)};--p:${pct / 100}" data-racer="${esc(id)}">
+      <div class="track"><i class="fill"></i><span class="tag">${esc(r.name)}</span><span class="racer">${avatarHTML(id, 28)}</span><span class="flag">🏁</span></div>
+      <b class="lpct">${d && !d.missing ? Math.round(pct) + "%" : "—"}</b></div>`; }).join("")
+    + (RACE.err === "noaccess" ? `<div class="raceHint sm">${esc(raceHint())}</div>` : "");
+}
+function openRace(){
+  const rs = raceStatus(); $("#raceBigWhen").textContent = rs.txt + (rs.pre ? " · warm-up numbers" : "");
+  if (!RACECFG){ $("#raceBig").innerHTML = `<div class="raceHint">${esc(raceHint())}</div>`; $("#raceSheet").hidden = false; return; }
+  const ids = RACE_ORDER.filter(id => RACECFG.racers && RACECFG.racers[id]);
+  const upd = d => d.updatedAt ? new Date(d.updatedAt).toLocaleString("en-US",{timeZone:TZ,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) + " MT" : "—";
+  $("#raceBig").innerHTML = ids.map(id => { const d = racerData(id) || {}, r = RACECFG.racers[id], col = r.color || PROFILES[id].color, miss = d.missing;
+    const lost = isNum(d.lost) ? (+d.lost >= 0 ? fmt(d.lost, 1) + " lb" : "+" + fmt(-d.lost, 1) + " lb up") : "—";
+    return `<div class="rbRow" style="--c:${esc(col)};--p:${(isNum(d.pct) ? d.pct : 0) / 100}">
+      <div class="rbHead">${avatarHTML(id, 56)}<div><div class="rbName">${esc(r.name)}${id === PID ? ' <span class="muted xs">you</span>' : ""}</div>
+        <div class="muted xs">${fmt(r.start)} → ${fmt(d.goalUsed || r.goal)} lb${d.goalUsed && d.goalUsed > r.goal ? " (BMI floor)" : ""}</div></div>
+        <div class="rbPct">${miss ? "—" : Math.round(+d.pct || 0) + "%"}<small>to goal</small></div></div>
+      <div class="rbBar"><i></i></div>
+      <div class="rbStats"><div><b>${miss ? "—" : lost}</b><span>lost</span></div><div><b>${miss || !isNum(d.toGo) ? "—" : fmt(d.toGo, 1) + " lb"}</b><span>to go</span></div>
+        <div><b>${isNum(d.avg7) ? fmt(d.avg7, 1) : "—"}</b><span>7-day avg${isNum(d.avgDays) && d.avgDays ? " (" + d.avgDays + ")" : ""}</span></div></div>
+      <div class="muted xs">${miss ? "No update yet" : (d.stale ? "No weigh-in this week · " : "") + "Updated " + upd(d)}</div></div>`; }).join("")
+    + `<div class="muted xs rbRules">Lane = % of your own goal lost, from your 7-day average weight. Food and calories are never shared.</div>`;
+  $("#raceSheet").hidden = false;
+}
+$("#raceCard").onclick = openRace;
+$("#raceClose").onclick = () => $("#raceSheet").hidden = true;
+$("#raceSheet").onclick = e => { if (e.target.id === "raceSheet") $("#raceSheet").hidden = true; };
+
+/* ---------- profile picker + lock ---------- */
+function showPicker(){
+  $("#pickBtns").innerHTML = RACE_ORDER.map(id => `<button class="pickBtn" data-pick="${id}" id="pick_${id}" style="--c:${PROFILES[id].color}">${avatarHTML(id, 64)}<span><b>${PROFILES[id].name}</b><small>${PROFILES[id].device}</small></span></button>`).join("");
+  $("#profPick").hidden = false;
+}
+$("#pickBtns").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (!b) return; const id = b.dataset.pick;
+  if (!confirm(`Set up this phone for ${PROFILES[id].name}? It stays locked to ${PROFILES[id].name} until you unlock it in Settings.`)) return;
+  localStorage.setItem(K_PROF, JSON.stringify({id, locked:true, at:new Date().toISOString()})); location.reload(); });
+function paintProfileSettings(){
+  $("#profLine").innerHTML = ME ? `${avatarHTML(PID, 28)}<span><b>${ME.name}</b> · locked to this phone</span>` : "No profile";
+  $("#consentSec").hidden = PID !== "eduardo";
+  const h = $("#raceKeyHint"); h.hidden = RACE.err !== "noaccess";
+}
+$("#profUnlock").onclick = e => { e.preventDefault();
+  if (!confirm("Unlock this phone's profile? You'll pick Odisus or Eduardo again. Each profile's data stays saved on this phone.")) return;
+  if (!confirm("Are you sure? Only do this if this phone belongs to someone else.")) return;
+  localStorage.removeItem(K_PROF); location.reload(); };
+$("#profChip").onclick = () => toast(ME ? `Locked to ${ME.name} on this phone · change in Settings` : "Pick a profile");
+if (ME) $("#profChip").innerHTML = avatarHTML(PID, 30);
 
 /* ---------- misc ---------- */
 let toastT = null;
@@ -650,12 +847,14 @@ document.addEventListener("click", e => {
 });
 
 (async function init(){
+  if (!PID){ showPicker(); return; }   // first run on this phone: pick who it belongs to
+  document.body.classList.add("prof-" + PID);
   try{ await loadPhone(); }catch(e){ toast("Storage unavailable: " + e.message); }
   // v1.5 migration: start/goal used to be built in; keep the numbers he already had on this phone
   if (!isNum(S.startWeight) && LOG.start && isNum(LOG.start.lb)){ S.startWeight = LOG.start.lb; S.startDate = LOG.start.date; }
   if (!isNum(S.goalWeight) && LOG.goal && isNum(LOG.goal.lb)) S.goalWeight = LOG.goal.lb;
   saveSettings(); readSettings.lastOn = syncOn(); if (syncOn() && SQ.length) syncState = "pending";
-  window.__fuel = {syncAll, runSync, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg})};   // for tests
+  window.__fuel = {syncAll, runSync, raceCalc, raceEntry, addMeal, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
   render(); refresh();
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if ("serviceWorker" in navigator){
