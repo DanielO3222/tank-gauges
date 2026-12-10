@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-10T10:20:20-07:00",
+ "updated": "2026-12-10T10:20:53-07:00",
  "max_ft": 20,
  "default_lease": "bringelson",
  "default_route": "route-3",
@@ -638,6 +638,10 @@
       "oil": {
        "ft": 2,
        "in": 0
+      },
+      "water": {
+       "ft": 4,
+       "in": 8
       }
      }
     ],
