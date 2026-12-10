@@ -82,6 +82,12 @@
       <div id="wChart" class="chart"></div>
     </section>
 
+    <!-- v2.2 Sleep & Heart (Dan only; tap for 7-day trend) -->
+    <section class="card sleep" id="sleepCard" role="button" aria-label="Sleep and heart, tap for 7-day trend" hidden>
+      <div class="actHead"><span class="label">Sleep &amp; Heart</span><span class="muted xs" id="sleepWhen"></span><span class="muted xs slMore">7-day ›</span></div>
+      <div id="sleepBody"></div>
+    </section>
+
     <!-- body (compact) -->
     <section class="bodyRow">
       <div class="mini3" data-open-today><span class="label">BMI</span><b id="bmi">—</b><span class="muted xs" id="bmiSub"></span></div>
@@ -166,6 +172,15 @@
       <div class="muted sm">Saved with the time, synced like a photo meal, and queued for Pulse to estimate.</div>
       <button class="sheetBtn primary" id="mealSave">Save meal</button>
       <button class="sheetBtn cancel" id="mealCancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- sleep 7-day trend -->
+  <div id="sleepSheet" class="sheet" hidden>
+    <div class="sheetBox">
+      <div class="setHead"><span class="sheetTitle">Sleep &amp; Heart · 7 days</span><button class="iconbtn" id="sleepClose" aria-label="Close">✕</button></div>
+      <div class="muted sm" id="sleepTrendWhen"></div>
+      <div id="sleepTrend"></div>
     </div>
   </div>
 

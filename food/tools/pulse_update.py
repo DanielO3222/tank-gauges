@@ -9,6 +9,8 @@ Examples (run from anywhere):
   # add one entry (keeps existing ones), set metrics, ask a question
   python3 pulse_update.py --date 2026-11-14 --add-entry '{"food":"2 dinner rolls","calories":240,"protein":7,"fat":4,"carbs":44}'
   python3 pulse_update.py --date 2026-11-14 --set steps=8421 activeCal=512 weight=229.8 bodyFat=31.2 muscle=33.5 bmi=33.1
+  # Sleep & heart (fd-v2.2; minutes, %, bpm, ms, breaths/min). Stored on the day the sleep ended.
+  python3 pulse_update.py --date 2026-12-09 --set sleepMin=432 deepMin=68 remMin=102 coreMin=240 awakeMin=22 sleepStart=2026-12-08T22:41:00-07:00 sleepEnd=2026-12-09T06:15:00-07:00 spo2Avg=96 spo2Min=91 restingHr=58 hrv=44 respRate=14.6
   # Apple Fitness Summary screenshot: Move cal -> activeCal, Exercise min, Stand hrs, Steps, Step Distance mi
   python3 pulse_update.py --date 2026-11-14 --set activeCal=679 exerciseMin=18 standHrs=15 steps=8535 distanceMi=3.39
   python3 pulse_update.py --date 2026-11-14 --status needs-info --note "Was the shake made with milk or water?"
@@ -32,6 +34,9 @@ LOG = os.path.abspath(LOG)
 REPO = subprocess.run(["git", "-C", os.path.dirname(LOG), "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or os.path.dirname(LOG)
 REL = os.path.relpath(LOG, REPO)
 NUM = ["weight", "bmi", "bodyFat", "muscle", "steps", "activeCal", "exerciseMin", "distanceMi", "standHrs"]
+# fd-v2.2 sleep & heart (Dan). Sleep is stored on the day it ended.
+SLEEP = ["sleepMin", "deepMin", "remMin", "coreMin", "awakeMin", "spo2Avg", "spo2Min", "restingHr", "hrv", "respRate", "walkingHr", "breathingDist"]
+TIMES = ["sleepStart", "sleepEnd"]   # ISO strings
 MICROS = ("fiber", "addedSugar", "satFat", "sodium")
 
 def git(*a, check=True):
@@ -105,13 +110,15 @@ def main():
             day.setdefault("entries", []).append(parse_json(e)); touched_food = True; day.pop("totals", None)
         for kv in a.set:
             k, _, v = kv.partition("=")
-            if k in NUM:
+            if k in NUM or k in SLEEP:
                 day[k] = None if v == "" else num(v)
+            elif k in TIMES:
+                day[k] = None if v == "" else v
             elif k in MICROS:
                 day.setdefault("totals", {})[k] = None if v == "" else num(v)
                 if day["totals"][k] is None: day["totals"].pop(k, None)
             else:
-                sys.exit(f"--set: unknown field {k} (use {', '.join(NUM + list(MICROS))})")
+                sys.exit(f"--set: unknown field {k} (use {', '.join(NUM + SLEEP + TIMES + list(MICROS))})")
         if a.note is not None: day["pulseNote"] = a.note
         if a.weight: day["weight"] = num(a.weight[1])
         if day.get("entries") and not day.get("totals"): day["totals"] = totals(day["entries"])

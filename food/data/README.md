@@ -112,3 +112,25 @@ Photos are ~640 px JPEGs; the app shrinks them further if the day would exceed ~
 - **Typed meals.** `days/<date>.json` gains `"meals": [{"id","at","text"}]`. Review one with an entry that carries
   `"mealId": "<id>"` (instead of `photoId`), e.g.
   `pulse_update.py --date D --add-entry '{"mealId":"m…","food":"Burrito bowl","calories":720,"protein":48,"fat":24,"carbs":78}'`.
+
+## fd-v2.2: Sleep & Heart (Dan only)
+
+Pulse writes these into **`log.json` → `days/<YYYY-MM-DD>`** (top level of the day, same place as `steps`), with
+`pulse_update.py --set key=value`. **Sleep is stored on the day it ended** (last night = today's date).
+The app never writes them: the phone's `days/<date>.json` upload only contains the phone's own manual fields, so a phone
+save can't clear Pulse's sleep/heart values. The app reads, in order: phone manual (none today), `days/<date>` top level
+in `log.json`, then a nested `manual` block if one exists there.
+
+| key | unit |
+|---|---|
+| sleepMin, deepMin, remMin, coreMin, awakeMin | minutes |
+| sleepStart, sleepEnd | ISO time strings (e.g. 2026-12-08T22:41:00-07:00) |
+| spo2Avg, spo2Min | percent (blood oxygen avg / low) |
+| restingHr, walkingHr | bpm |
+| hrv | ms (SDNN) |
+| respRate | breaths/min |
+| breathingDist | per hour (optional; shown only if present) |
+
+```bash
+python3 tools/pulse_update.py --date 2026-12-09 --set sleepMin=432 deepMin=68 remMin=102 coreMin=240 awakeMin=22 sleepStart=2026-12-08T22:41:00-07:00 sleepEnd=2026-12-09T06:15:00-07:00 spo2Avg=96 spo2Min=91 restingHr=58 hrv=44 respRate=14.6
+```

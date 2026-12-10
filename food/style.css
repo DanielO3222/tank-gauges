@@ -384,3 +384,64 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 .lane.far .tag{left:auto;right:calc(58px + (100% - 56px) * (1 - var(--p)))}
 .track .flag{top:auto;bottom:0;transform:none;font-size:16px}
 .rbHead img.av.photo{width:112px;height:112px;flex:none}
+
+/* ===== fd-v2.2: shorter calories + weight, Sleep & Heart row (Dan only) ===== */
+#calCard.hero{padding:6px 14px!important}
+#calCard .ringWrap,#calCard .ringWrap svg{width:60px;height:60px}
+#calCard .ringWrap svg text[font-size="26"]{font-size:20px}
+#calCard .ringWrap svg text[font-size="15"]{font-size:11px}
+#calCard .hero .bignum{font-size:28px}
+#calCard .pills{margin-top:3px}
+#weightCard{padding-top:6px!important;padding-bottom:6px!important}
+#weightCard .wRow .bignum{font-size:26px}
+#weightCard .chart{margin-top:2px}
+.prof-eduardo #sleepCard{display:none!important}
+.sleep{cursor:pointer}
+.sleep .actHead{margin-bottom:4px}
+.slMore{margin-left:auto}
+.slEmpty{padding:2px 0}
+.slTop{display:flex;align-items:center;gap:12px}
+.slMain{flex:none;min-width:96px}
+.slMain .v{font-size:24px;font-weight:800;color:#fff;letter-spacing:-.4px;line-height:1.05;white-space:nowrap}
+.slMain .k{font-size:10px;color:var(--mut);white-space:nowrap}
+.stages{display:flex;flex-wrap:wrap;gap:3px 10px;flex:1;justify-content:flex-end}
+.stg{font-size:11px;color:var(--mut);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.stg b{color:#fff;font-weight:700}
+.stg i{width:7px;height:7px;border-radius:50%;display:inline-block;background:#888}
+.stg.deep i{background:#5e5ce6} .stg.rem i{background:#64d2ff} .stg.core i{background:#0a84ff} .stg.awake i{background:#ff9f0a}
+.slGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid #2c2c2e}
+.sCell{min-width:0}
+.sCell .k{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sCell .v{font-size:18px;font-weight:800;color:#fff;line-height:1.15;white-space:nowrap}
+.sCell .v small{font-size:10px;color:var(--mut);margin-left:1px}
+.sCell .td{font-size:10px;color:var(--dim);white-space:nowrap}
+.sCell.o2 .v{color:#30d5c8} .sCell.hr .v{color:#ff375f} .sCell.hrv .v{color:#bf5af2} .sCell.rr .v{color:#ffd60a}
+.sCell.sm .v{font-size:15px}
+#sleepTrend{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.trBlock{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+.trBlock .actHead .label{font-size:11px}
+.spark{display:block;width:100%;height:auto}
+.trNone{padding:10px 0;text-align:center}
+.legend{display:flex;gap:12px;justify-content:center;margin-top:2px}
+
+/* v2.2 compacting: sleep row fits on a 390x844 screen */
+#dash .card{padding-top:6px;padding-bottom:6px;margin-bottom:6px}
+#calCard.hero{padding:4px 14px!important}
+#calCard .ringWrap,#calCard .ringWrap svg{width:54px;height:54px}
+.card.act{padding-top:5px!important;padding-bottom:5px!important}
+.macros{margin-bottom:6px}
+#weightCard .chart{margin-top:0}
+.sleep .actHead{margin-bottom:2px}
+.slMain .v{font-size:22px}
+.slGrid{margin-top:4px;padding-top:4px}
+.sCell .v{font-size:17px}
+#sleepTrend{gap:8px}
+.trBlock{padding:6px 10px}
+#sleepSheet .sheetBox{max-height:92vh;overflow-y:auto}
+/* v2.2: optional walking HR / breathing dist. share the metrics line (6 across) so the + button never covers them */
+.slGrid:has(.sm){grid-template-columns:repeat(6,1fr);gap:3px}
+.slGrid:has(.sm) .sCell .k{font-size:9px}
+.slGrid:has(.sm) .sCell .v{font-size:16px}
+#dash #sleepCard{padding-top:5px;padding-bottom:3px}
+.slGrid{margin-top:3px;padding-top:3px}
+.sCell .td{line-height:1.1}

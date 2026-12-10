@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.1";
+const APP_VERSION = "fd-v2.2";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
@@ -122,6 +122,9 @@ function dayLabel(d){ return d === today() ? "today" : fmtD(d, {weekday:"short",
 /* ---------- merge phone + Pulse ---------- */
 const FIELDS = ["weight","bmi","bodyFat","muscle","steps","activeCal","exerciseMin","distanceMi","standHrs"];
 const MICROS = ["fiber","addedSugar","satFat","sodium"];
+// v2.2: sleep is stored on the day it ended ("last night" = today's date)
+const SLEEP_NUM = ["sleepMin","deepMin","remMin","coreMin","awakeMin","spo2Avg","spo2Min","restingHr","hrv","respRate","walkingHr","breathingDist"];
+const SLEEP_STR = ["sleepStart","sleepEnd"];
 function sumEntries(es){ const t = {calories:0, protein:0, fat:0, carbs:0}; let any = false;
   (es||[]).forEach(e => {
     ["calories","protein","fat","carbs"].forEach(k => { if (isNum(e[k])){ t[k] += +e[k]; any = true; } });
@@ -150,6 +153,13 @@ function merged(date){
   else if (p.submittedAt || L.status === "submitted" || L.status === "in-review") status = "submitted";
   const meals = (p.meals || []).slice().sort((a, b) => (a.at || "").localeCompare(b.at || ""));
   const newSince = p.submittedIds ? photos.concat(meals).filter(x => !p.submittedIds.includes(x.id)).length : 0;
+  // v2.2 sleep & heart (Pulse writes them into log.json days; phone manual wins if ever set). Read-only in the app, so
+  // the phone's day upload (days/<date>.json) never carries or clears them.
+  SLEEP_NUM.concat(SLEEP_STR).forEach(f => { let v = man[f], src2 = "you";
+    if (v === undefined || v === null || v === ""){ v = L[f]; src2 = "pulse"; }
+    if (v === undefined || v === null || v === ""){ v = (L.manual || {})[f]; }
+    if (SLEEP_STR.includes(f)){ if (typeof v === "string" && v.trim()){ m[f] = v.trim(); src[f] = src2; } else m[f] = null; }
+    else if (isNum(v)){ m[f] = +v; src[f] = src2; } else m[f] = null; });
   return {date, m, src, entries, totals, photos, meals, notes:p.notes || "", status, newSince, pulseNote:L.pulseNote || "", L, p};
 }
 const STATUS_TXT = {none:"Not sent", submitted:"Submitted", reviewed:"Reviewed", question:"Pulse has a question"};
@@ -238,7 +248,7 @@ function renderWeight(){
   $("#wStart").textContent = "Start " + fmt(start, 1) + (startD() ? " · " + fmtD(startD(), {month:"short", day:"numeric"}) : "");
   $("#wGoal").textContent = "Goal " + fmt(goal, 0);
   // chart: scale weight dots + smoothed trend (EMA), last 60 days
-  const W = 340, H = 64, P = {l:30, r:8, t:5, b:14};   // v2.0: squeezed to make room for the race
+  const W = 340, H = 36, P = {l:30, r:8, t:4, b:11};   // v2.2: shorter weight card so Sleep & Heart fits
   const pts = ws.filter(x => x.date >= addDays(sd, -60));
   if (!pts.length){ $("#wChart").innerHTML = ""; return; }
   const d0 = dObj(pts[0].date).getTime(), d1 = Math.max(dObj(sd).getTime(), d0 + 864e5);
@@ -312,7 +322,7 @@ function render(){
   $("#hdrDate").textContent = shortD(sd); $("#hdrDate").classList.toggle("past", !isT);
   $("#hdrDate").setAttribute("aria-label", isT ? "Showing today" : "Showing " + fmtD(sd, {weekday:"long", month:"long", day:"numeric"}) + ". Tap to jump to today");
   $("#hdrNext").disabled = isT;
-  renderRace(); renderMicros(); renderHero(); renderActivity(); renderWeight(); renderStats(); renderToday(); renderHdrSend();
+  renderRace(); renderMicros(); renderHero(); renderActivity(); renderWeight(); renderSleep(); renderStats(); renderToday(); renderHdrSend();
   clearTimeout(prepT); prepT = setTimeout(() => prepShare(sel()), 150);   // share sheet needs files ready at tap time
   paintSync();
   if (curDay) renderDay();
@@ -880,6 +890,92 @@ $("#profUnlock").onclick = e => { e.preventDefault();
 $("#profChip").onclick = () => toast(ME ? `Locked to ${ME.name} on this phone · change in Settings` : "Pick a profile");
 if (ME) $("#profChip").innerHTML = avatarHTML(PID, 32);
 
+
+/* ---------- v2.2 Sleep & Heart (Dan only) ---------- */
+const sleepDan = () => PID === "odisus";
+const hm = v => { if (!isNum(v)) return "—"; const t = Math.round(+v), h = Math.floor(t / 60), mm = t % 60; return h ? `${h}h ${String(mm).padStart(2,"0")}m` : `${mm}m`; };
+const numU = (v, d, u) => isNum(v) ? fmt(v, d) + (u ? `<small>${u}</small>` : "") : "—";
+function clockOf(iso){ const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleTimeString("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"}).replace(" ", "").toLowerCase(); }
+const hasSleep = m => SLEEP_NUM.concat(SLEEP_STR).some(f => m[f] !== null && m[f] !== undefined);
+function renderSleep(){
+  const card = $("#sleepCard"); if (!card) return;
+  card.hidden = !sleepDan(); if (!sleepDan()) return;
+  const sd = sel(), m = merged(sd).m, any = hasSleep(m);
+  $("#sleepWhen").textContent = (sd === today() ? "last night" : "night to " + shortD(sd));
+  if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>`; return; }
+  const span = m.sleepStart && m.sleepEnd && clockOf(m.sleepStart) ? `${clockOf(m.sleepStart)}–${clockOf(m.sleepEnd)}` : "";
+  const stage = (k, lbl, cls) => `<span class="stg ${cls}"><i></i>${lbl} <b>${hm(m[k])}</b></span>`;
+  const cell = (lbl, val, sub, cls) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}</div><div class="v">${val}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
+  $("#sleepBody").innerHTML = `<div class="slTop">
+      <div class="slMain"><div class="v">${hm(m.sleepMin)}</div><div class="k">Sleep${span ? " · " + span : ""}</div></div>
+      <div class="stages">${stage("deepMin","Deep","deep")}${stage("remMin","REM","rem")}${stage("coreMin","Core","core")}${stage("awakeMin","Awake","awake")}</div></div>
+    <div class="slGrid">
+      ${cell("Blood O₂", numU(m.spo2Avg, 0, "%"), isNum(m.spo2Min) ? "low " + fmt(m.spo2Min) + "%" : "", "o2")}
+      ${cell("Resting HR", numU(m.restingHr, 0, ""), "bpm", "hr")}
+      ${cell("HRV", numU(m.hrv, 0, ""), "ms", "hrv")}
+      ${cell("Resp rate", numU(m.respRate, 1, ""), "/min", "rr")}
+      ${isNum(m.walkingHr) ? cell("Walking HR", numU(m.walkingHr, 0, ""), "bpm", "whr sm") : ""}
+      ${isNum(m.breathingDist) ? cell("Breathing", numU(m.breathingDist, 1, ""), "/hr", "bd sm") : ""}
+    </div>`;
+}
+function sparkSVG(vals, col, labels, fmtV){
+  const W = 340, H = 64, P = {l:4, r:4, t:16, b:14}, n = vals.length, bw = (W - P.l - P.r) / n;
+  const nums = vals.filter(isNum).map(Number);
+  if (!nums.length) return `<div class="muted xs trNone">No data in these 7 days</div>`;
+  let lo = Math.min(...nums), hi = Math.max(...nums); if (hi - lo < 1e-9){ lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
+  const Y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
+  return `<svg viewBox="0 0 ${W} ${H}" class="spark" role="img">` + vals.map((v, i) => {
+    const x = P.l + i * bw, cx = x + bw / 2;
+    const bar = isNum(v) ? `<rect x="${(x + bw*0.22).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw*0.56).toFixed(1)}" height="${Math.max(1, H - P.b - Y(v)).toFixed(1)}" rx="3" fill="${col}" opacity="${i === n-1 ? 1 : .72}"/>
+      <text x="${cx.toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${fmtV(+v)}</text>` : "";
+    return bar + `<text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#8a8a8e" font-size="9">${labels[i]}</text>`; }).join("") + `</svg>`;
+}
+function openSleep(){
+  if (!sleepDan()) return;
+  const end = sel(), days = Array.from({length:7}, (_, i) => addDays(end, i - 6));
+  const ms = days.map(d => merged(d).m);
+  const labels = days.map(d => fmtD(d, {weekday:"narrow"}));
+  $("#sleepTrendWhen").textContent = fmtD(days[0], {month:"short", day:"numeric"}) + " – " + (end === today() ? "today" : fmtD(end, {month:"short", day:"numeric"}));
+  // stacked sleep stages
+  const W = 340, H = 96, P = {l:4, r:4, t:16, b:14}, n = 7, bw = (W - P.l - P.r) / n;
+  const tot = ms.map(m => ["deepMin","remMin","coreMin","awakeMin"].reduce((s, k) => s + (isNum(m[k]) ? +m[k] : 0), 0) || (isNum(m.sleepMin) ? +m.sleepMin + (isNum(m.awakeMin) ? +m.awakeMin : 0) : 0));
+  const mx = Math.max(...tot, 60);
+  const ST = [["deepMin","#5e5ce6"],["remMin","#64d2ff"],["coreMin","#0a84ff"],["awakeMin","#ff9f0a"]];
+  const stacked = tot.some(t => t > 0) ? `<svg viewBox="0 0 ${W} ${H}" class="spark">` + ms.map((m, i) => {
+    const x = P.l + i * bw + bw * 0.22, w = bw * 0.56; let y = H - P.b; let out = "";
+    const hasStages = ["deepMin","remMin","coreMin"].some(k => isNum(m[k]));
+    const parts = hasStages ? ST : [["sleepMin","#0a84ff"]];
+    parts.forEach(([k, c]) => { if (!isNum(m[k]) || +m[k] <= 0) return; const h = +m[k] / mx * (H - P.t - P.b); y -= h;
+      out += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${c}" opacity="${i === n-1 ? 1 : .78}"/>`; });
+    const lbl = isNum(m.sleepMin) ? hm(m.sleepMin).replace(" ", "") : "";
+    return out + (lbl ? `<text x="${(x + w/2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${lbl}</text>` : "")
+      + `<text x="${(x + w/2).toFixed(1)}" y="${H - 3}" text-anchor="middle" fill="#8a8a8e" font-size="9">${labels[i]}</text>`; }).join("") + `</svg>`
+    : `<div class="muted xs trNone">No data in these 7 days</div>`;
+  const avg = k => { const v = ms.filter(m => isNum(m[k])).map(m => +m[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const row = (title, body, a, cls) => `<div class="trBlock ${cls || ""}"><div class="actHead"><span class="label">${title}</span><span class="muted xs">${a}</span></div>${body}</div>`;
+  const aSleep = avg("sleepMin");
+  const blocks = [row("Sleep · stages", stacked + `<div class="legend"><span class="stg deep"><i></i>Deep</span><span class="stg rem"><i></i>REM</span><span class="stg core"><i></i>Core</span><span class="stg awake"><i></i>Awake</span></div>`, aSleep === null ? "" : "avg " + hm(aSleep))];
+  const M = [
+    ["Blood O₂ avg", "spo2Avg", "#30d5c8", v => Math.round(v) + "%", 0, "%"],
+    ["Blood O₂ low", "spo2Min", "#1f8f86", v => Math.round(v) + "%", 0, "%"],
+    ["Resting HR", "restingHr", "#ff375f", v => String(Math.round(v)), 0, "bpm"],
+    ["HRV", "hrv", "#bf5af2", v => String(Math.round(v)), 0, "ms"],
+    ["Resp rate", "respRate", "#ffd60a", v => v.toFixed(1), 1, "/min"],
+    ["Walking HR", "walkingHr", "#ff6482", v => String(Math.round(v)), 0, "bpm"],
+    ["Breathing disturbances", "breathingDist", "#ff9f0a", v => v.toFixed(1), 1, "/hr"]];
+  M.forEach(([title, k, col, fv, dp, u]) => {
+    if ((k === "walkingHr" || k === "breathingDist") && !ms.some(m => isNum(m[k]))) return;   // optional: only if present
+    const a = avg(k);
+    blocks.push(row(title, sparkSVG(ms.map(m => m[k]), col, labels, fv), a === null ? "" : "avg " + fmt(a, dp) + (u ? " " + u : "")));
+  });
+  $("#sleepTrend").innerHTML = blocks.join("");
+  $("#sleepSheet").hidden = false;
+}
+$("#sleepCard").onclick = openSleep;
+$("#sleepClose").onclick = () => $("#sleepSheet").hidden = true;
+$("#sleepSheet").onclick = e => { if (e.target.id === "sleepSheet") $("#sleepSheet").hidden = true; };
+
 /* ---------- misc ---------- */
 let toastT = null;
 function toast(m){ const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
@@ -895,7 +991,7 @@ document.addEventListener("click", e => {
   if (!isNum(S.startWeight) && LOG.start && isNum(LOG.start.lb)){ S.startWeight = LOG.start.lb; S.startDate = LOG.start.date; }
   if (!isNum(S.goalWeight) && LOG.goal && isNum(LOG.goal.lb)) S.goalWeight = LOG.goal.lb;
   saveSettings(); readSettings.lastOn = syncOn(); if (syncOn() && SQ.length) syncState = "pending";
-  window.__fuel = {syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
+  window.__fuel = {renderSleep, openSleep, syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
   render(); refresh();
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if ("serviceWorker" in navigator){
