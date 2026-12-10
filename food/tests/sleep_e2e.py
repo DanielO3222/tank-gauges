@@ -32,7 +32,7 @@ try:
     check("7h 12m" in txt and "1h 08m" in txt and "1h 42m" in txt and "4h 00m" in txt and "22m" in txt, "sleep total + deep/REM/core/awake shown")
     check("10:41pm" in txt and "6:15am" in txt, "sleep start–end times shown")
     check("96%" in txt and "low 91%" in txt and "58" in txt and "44" in txt and "14.6" in txt, "blood O2 avg/low, resting HR, HRV, resp rate shown")
-    check("Walking" not in pg.text_content(".slGrid") and "Breathing" not in pg.text_content(".slGrid"), "sleep metrics grid hides walking HR / breathing when absent (apnea tile shows breathing)")
+    check(len(pg.query_selector_all("#sleepCard .slGrid .sCell")) == 8, "vitals grid always shows 8 stats incl. Walking HR + 3 apnea stats (missing = —)")
     pos = pg.evaluate("""()=>{const g=s=>{const r=document.querySelector(s).getBoundingClientRect();return {t:Math.round(r.top),b:Math.round(r.bottom),h:Math.round(r.height)}};
       const f=document.querySelector('#fab').getBoundingClientRect(); return {cal:g('#calCard'),w:g('#weightCard'),s:g('#sleepCard'),fabTop:Math.round(f.top)}}""")
     check(pos["s"]["t"] >= pos["w"]["b"] - 1, f"sleep row is under the weight card {pos}")

@@ -509,3 +509,41 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 .apGrid4{grid-template-columns:1.5fr .9fr 1.15fr .85fr}
 .apGrid4 .odds .k{white-space:normal;line-height:1.15;overflow:visible}
 .apGrid4 .apCell .k{white-space:normal;line-height:1.15}
+
+/* ===== fd-v2.4: compact Sleep & Heart card (Dan only) ===== */
+#sleepCard{position:relative;padding:6px 10px 5px!important}
+.slCorner{position:absolute;top:6px;right:10px;font-size:10px}
+.slLine{line-height:1.1;padding-right:44px;white-space:nowrap}
+.slBig{font-size:20px;font-weight:800;color:#fff;letter-spacing:-.3px}
+.slSpan{font-size:12px;color:var(--mut);font-weight:600}
+.stageBar{display:flex;height:5px;border-radius:3px;overflow:hidden;background:#2c2c2e;margin:4px 0 5px}
+.stageBar i{display:block;height:100%}
+.stageBar i.deep{background:#5e5ce6} .stageBar i.rem{background:#64d2ff} .stageBar i.core{background:#0a84ff} .stageBar i.awake{background:#ff9f0a}
+.vChips{display:flex;gap:4px}
+.vChip{flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:3px;background:#111;border:1px solid #2c2c2e;border-radius:8px;padding:2px 3px;white-space:nowrap;overflow:hidden}
+.vChip .k{font-size:9px;color:var(--mut);font-weight:700}
+.vChip b{font-size:14px;font-weight:800;color:#fff}
+.vChip small{font-size:9px;color:var(--mut);font-weight:700}
+.vChip.o2 b{color:#30d5c8} .vChip.hr b{color:#ff375f} .vChip.hrv b{color:#bf5af2} .vChip.rr b{color:#ffd60a}
+.apnea{margin-top:5px;padding-top:4px}
+.apLine1{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mut);cursor:pointer;white-space:nowrap;overflow:hidden}
+.apLineTxt{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.apLine1 b{color:#fff;font-weight:800}
+.apT{font-weight:800;text-transform:uppercase;letter-spacing:.5px;font-size:10px}
+.apInfo{flex:none;font-size:14px;color:#8a8a8e;padding:0 2px}
+.apDetail{margin-top:4px;padding:5px 8px;background:#111;border-radius:10px;font-size:11px;color:#ddd}
+.apDRow{display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.35}
+.apDRow.watch{color:var(--w);font-weight:700}
+.apDetail .apNote{margin-top:2px}
+.stgOne{white-space:nowrap}
+.apDRow.muted{justify-content:flex-start;flex-wrap:wrap;gap:2px 4px}
+.apLine1{font-size:10.5px;letter-spacing:-.1px}
+.trStages{text-align:center;margin-top:3px} .trStages b{color:#fff}
+/* ===== fd-v2.4 (Dan's revised plan): vitals grid + 3 apnea stats, no separate apnea section ===== */
+.slGrid4{grid-template-columns:repeat(4,1fr);row-gap:6px}
+.sCell.bd .v{color:#ff9f0a}
+.sbTag{display:inline-block;margin-left:3px;padding:0 5px;border-radius:999px;font-size:9px;font-weight:800;color:var(--r);border:1px solid var(--r);vertical-align:1px}
+.apInfo{background:none;border:0;padding:0 2px;margin:0;font-size:13px;line-height:1;color:#8a8a8e;cursor:pointer;vertical-align:-1px}
+.apDetail{margin-top:5px;padding:5px 8px;background:#111;border-radius:10px;font-size:11px;color:#ddd}
+.apDRow{display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.35}
+.apDRow.watch{color:var(--w);font-weight:700}

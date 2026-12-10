@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.3";
+const APP_VERSION = "fd-v2.4";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
@@ -895,25 +895,39 @@ const hm = v => { if (!isNum(v)) return "—"; const t = Math.round(+v), h = Mat
 const numU = (v, d, u) => isNum(v) ? fmt(v, d) + (u ? `<small>${u}</small>` : "") : "—";
 function clockOf(iso){ const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleTimeString("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"}).replace(" ", "").toLowerCase(); }
 const hasSleep = m => SLEEP_NUM.concat(SLEEP_STR).some(f => m[f] !== null && m[f] !== undefined);
+let apneaOpen = false;   // v2.4: inline expand of the apnea details
 function renderSleep(){
   const card = $("#sleepCard"); if (!card) return;
   card.hidden = !sleepDan(); if (!sleepDan()) return;
   const sd = sel(), m = merged(sd).m, any = hasSleep(m);
   $("#sleepWhen").textContent = (sd === today() ? "last night" : "night to " + shortD(sd));
-  if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>` + apneaHTML(sd); return; }
+  if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>`; return; }
   const span = m.sleepStart && m.sleepEnd && clockOf(m.sleepStart) ? `${clockOf(m.sleepStart)}–${clockOf(m.sleepEnd)}` : "";
   const stage = (k, lbl, cls) => `<span class="stg ${cls}"><i></i>${lbl} <b>${hm(m[k])}</b></span>`;
-  const cell = (lbl, val, sub, cls) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}</div><div class="v">${val}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
+  const cell = (lbl, val, sub, cls, extra) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}${extra || ""}</div><div class="v">${val}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
+  const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null;
+  const col = sb && sb.risk ? RISK_COL[sb.risk] : "#8a8a8e";
+  const tag = sb ? `<span class="sbTag" style="--r:${col}">${sb.risk ? sb.risk[0].toUpperCase() + sb.risk.slice(1) : "SB " + sb.score}</span>` : "";
   $("#sleepBody").innerHTML = `<div class="slTop">
       <div class="slMain"><div class="v">${hm(m.sleepMin)}</div><div class="k">Sleep${span ? " · " + span : ""}</div></div>
       <div class="stages">${stage("deepMin","Deep","deep")}${stage("remMin","REM","rem")}${stage("coreMin","Core","core")}${stage("awakeMin","Awake","awake")}</div></div>
-    <div class="slGrid">
+    <div class="slGrid slGrid4">
       ${cell("Blood O₂", numU(m.spo2Avg, 0, "%"), isNum(m.spo2Min) ? "low " + fmt(m.spo2Min) + "%" : "", "o2")}
       ${cell("Resting HR", numU(m.restingHr, 0, ""), "bpm", "hr")}
       ${cell("HRV", numU(m.hrv, 0, ""), "ms", "hrv")}
       ${cell("Resp rate", numU(m.respRate, 1, ""), "/min", "rr")}
-      ${isNum(m.walkingHr) ? cell("Walking HR", numU(m.walkingHr, 0, ""), "bpm", "whr sm") : ""}
-    </div>` + apneaHTML(sd);
+      ${cell("Walking HR", numU(m.walkingHr, 0, ""), "bpm", "whr")}
+      ${cell("Breathing dist.", numU(a.bdAvg, 1, "/hr"), "7d avg", "bd")}
+      ${cell("O₂ low &lt;90", a.o2Low === null ? "—" : String(a.o2Low), "/7 nights", "o2l")}
+      ${cell("Apnea chance", odds ? "~" + odds[0] + "<small>%</small>" : "—", tag, "ap", ` <button type="button" class="apInfo" id="apneaInfo" aria-label="Apnea screening details" aria-expanded="${apneaOpen}">ⓘ</button>`)}
+    </div>` + apneaDetailHTML(sd);
+}
+function apneaDetailHTML(sd){
+  const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null, wt = watchTrend(sd), ts = TREND_STYLE[wt.dir];
+  return `<div class="apDetail" id="apneaDetail"${apneaOpen ? "" : " hidden"}>
+      <div class="apDRow"><span>${odds ? `<b>${odds[1]}%</b> moderate–severe` : "— moderate–severe"}</span><span class="apSpark">${miniTrend(a.bd, "#ff9f0a")}</span></div>
+      <div class="apDRow watch" style="--w:${ts.col}"><span><b>${ts.arrow}</b> Watch trend vs Dec 3–9 baseline (doesn't change the %)</span></div>
+      <div class="apNote">Based on checklist score (Chung 2012, older surgical patients). Screening, not a diagnosis. Ask about a sleep study.</div></div>`;
 }
 /* v2.3 Apnea risk (screening) — Dan only. STOP-BANG = most recent day (<= selected) with a stopBang value. */
 const RISK_COL = {low:"#34c759", intermediate:"#ffd60a", high:"#ff453a"};
@@ -972,21 +986,11 @@ function watchTrend(sd){
   return {dir, overlap, compared, improved, worse, detail, last:L, base:B};
 }
 const TREND_STYLE = {better:{arrow:"↓", col:"#34c759", word:"improving"}, worse:{arrow:"↑", col:"#ff453a", word:"worsening"}, flat:{arrow:"→", col:"#8a8a8e", word:"no clear change"}};
-function apneaHTML(sd){
-  const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null, wt = watchTrend(sd), ts = TREND_STYLE[wt.dir];
-  const col = sb ? RISK_COL[sb.risk] : "#8a8a8e";
-  const sbDate = sb ? fmtD(sb.date, {month:"short", day:"numeric"}) : "";
-  return `<div class="apnea" id="apneaTile">
-    <div class="apHead"><span class="apTitle">Apnea risk <small>(screening)</small></span>
-      <span class="watch" id="watchTrend" style="--w:${ts.col}" title="Watch trend vs Dec 3–9 baseline"><b>${ts.arrow}</b> Watch trend vs Dec 3–9 baseline <small>(doesn't change the %)</small></span></div>
-    <div class="apGrid4">
-      <div class="apCell odds">${odds ? `<div class="v big2">~${odds[0]}%</div><div class="k">chance of some sleep apnea</div><div class="td">${odds[1]}% moderate–severe</div>` : `<div class="v big2">—</div><div class="k">chance of some sleep apnea</div>`}</div>
-      <div class="apCell"><div class="k">STOP-BANG</div><div class="v" style="color:${col}">${sb ? sb.score + "<small>/8</small>" : "—"}</div>
-        <div class="td">${sb ? (sb.risk ? `<span class="riskPill" style="--r:${col}">${sb.risk}</span>` : "") + " " + sbDate : ""}</div></div>
-      <div class="apCell"><div class="k">Breathing dist. 7d</div><div class="apLine"><span class="v" style="color:#ff9f0a">${a.bdAvg === null ? "—" : fmt(a.bdAvg, 1)}</span>${miniTrend(a.bd, "#ff9f0a")}</div><div class="td">/hr avg</div></div>
-      <div class="apCell"><div class="k">O₂ low &lt; 90%</div><div class="v">${a.o2Low === null ? "—" : a.o2Low}<small>${a.o2Low === null ? "" : "/7 nights"}</small></div></div>
-    </div>
-    <div class="apNote">Based on checklist score (Chung 2012, older surgical patients). Screening, not a diagnosis. Ask about a sleep study.</div></div>`;
+function stageSummary(sd){
+  const m = merged(sd).m;
+  const st = [["deepMin","Deep"],["remMin","REM"],["coreMin","Core"],["awakeMin","Awake"]];
+  if (!st.some(([k]) => isNum(m[k]))) return "";
+  return "Stages: " + st.map(([k, l]) => `<span class="stgOne">${l} <b>${hm(m[k]).replace(" ", "&nbsp;")}</b></span>`).join(" · ");
 }
 function sparkSVG(vals, col, labels, fmtV){
   const W = 340, H = 64, P = {l:4, r:4, t:16, b:14}, n = vals.length, bw = (W - P.l - P.r) / n;
@@ -1025,7 +1029,7 @@ function openSleep(){
   const avg = k => { const v = ms.filter(m => isNum(m[k])).map(m => +m[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const row = (title, body, a, cls) => `<div class="trBlock ${cls || ""}"><div class="actHead"><span class="label">${title}</span><span class="muted xs">${a}</span></div>${body}</div>`;
   const aSleep = avg("sleepMin");
-  const blocks = [row("Sleep · stages", stacked + `<div class="legend"><span class="stg deep"><i></i>Deep</span><span class="stg rem"><i></i>REM</span><span class="stg core"><i></i>Core</span><span class="stg awake"><i></i>Awake</span></div>`, aSleep === null ? "" : "avg " + hm(aSleep))];
+  const blocks = [row("Sleep · stages", stacked + `<div class="legend"><span class="stg deep"><i></i>Deep</span><span class="stg rem"><i></i>REM</span><span class="stg core"><i></i>Core</span><span class="stg awake"><i></i>Awake</span></div>` + (stageSummary(end) ? `<div class="trStages muted xs">${stageSummary(end)}</div>` : ""), aSleep === null ? "" : "avg " + hm(aSleep))];
   const M = [
     ["Blood O₂ avg", "spo2Avg", "#30d5c8", v => Math.round(v) + "%", 0, "%"],
     ["Blood O₂ low", "spo2Min", "#1f8f86", v => Math.round(v) + "%", 0, "%"],
@@ -1042,7 +1046,11 @@ function openSleep(){
   $("#sleepTrend").innerHTML = blocks.join("");
   $("#sleepSheet").hidden = false;
 }
-$("#sleepCard").onclick = openSleep;
+$("#sleepCard").onclick = e => {
+  if (e.target.closest("#apneaInfo")){   // v2.4: expand/collapse apnea details inline
+    apneaOpen = !apneaOpen; const d = $("#apneaDetail"), t = $("#apneaInfo");
+    if (d) d.hidden = !apneaOpen; if (t) t.setAttribute("aria-expanded", String(apneaOpen)); return; }
+  openSleep(); };
 $("#sleepClose").onclick = () => $("#sleepSheet").hidden = true;
 $("#sleepSheet").onclick = e => { if (e.target.id === "sleepSheet") $("#sleepSheet").hidden = true; };
 
