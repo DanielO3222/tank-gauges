@@ -45,6 +45,7 @@ def gh(route):
     if req.method == "PUT":
         b = json.loads(req.post_data); data = base64.b64decode(b["content"])
         if path in files and b.get("sha") != hashlib.sha1(files[path]).hexdigest(): return route.fulfill(status=409, headers=hdr, body='{"message":"sha"}')
+        files[path] = data; WRITES.append((repo, path))
         return route.fulfill(status=200, headers=hdr, body=json.dumps({"content": {"sha": hashlib.sha1(data).hexdigest()}}))
     if req.method == "DELETE": files.pop(path, None); return route.fulfill(status=200, headers=hdr, body="{}")
 def getj(repo, path): return json.loads(REPOS[repo][path]) if path in REPOS[repo] else None
@@ -85,7 +86,7 @@ try:
         check(pg.input_value("#wAddDate") == TD, f"{who}: add-weight date defaults to today ({pg.input_value('#wAddDate')})")
         pg.fill("#wAddLb", "abc"); pg.click("#wAddSave"); pg.wait_for_timeout(200)
         check(pg.is_visible("#weightSheet"), f"{who}: invalid weight rejected")
-        pg.fill("#wAddLb", "219.6"); pg.click("#wAddSave"); pg.wait_for_timeout(2500); wait_sync(pg)
+        pg.fill("#wAddLb", "219.6"); pg.click("#wAddSave"); pg.wait_for_timeout(4500); wait_sync(pg)
         check(pg.inner_text("#wNow") == "219.6", f"{who}: card shows the new weight ({pg.inner_text('#wNow')})")
         repo = "DanielO3222/fuel-data" if who == "odisus" else "DanielO3222/fuel-eduardo"
         day = getj(repo, f"days/{TD}.json")

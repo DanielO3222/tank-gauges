@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.6";
+const APP_VERSION = "fd-v2.6.1";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
@@ -934,7 +934,8 @@ if (ME) $("#profChip").innerHTML = avatarHTML(PID, 32);
 
 /* ---------- v2.2 Sleep & Heart (Dan only) ---------- */
 const sleepDan = () => PID === "odisus";
-const hm = v => { if (!isNum(v)) return "—"; const t = Math.round(+v), h = Math.floor(t / 60), mm = t % 60; return h ? `${h}h ${String(mm).padStart(2,"0")}m` : `${mm}m`; };
+const hm = v => { if (!isNum(v)) return "—"; const t = Math.round(+v), h = Math.floor(t / 60), mm = t % 60; return h ? `${h}h${String(mm).padStart(2,"0")}m` : `${mm}m`; };   // v2.6.1: "2h23m" (no space) so the 4-stage legend fits one line
+const hmSp = v => hm(v).replace(/^(\d+h)(\d\dm)$/, "$1 $2");
 const numU = (v, d, u) => isNum(v) ? fmt(v, d) + (u ? `<small>${u}</small>` : "") : "—";
 function clockOf(iso){ const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleTimeString("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"}).replace(" ", "").toLowerCase(); }
 const hasSleep = m => SLEEP_NUM.concat(SLEEP_STR).some(f => m[f] !== null && m[f] !== undefined);
@@ -950,7 +951,7 @@ function renderSleep(){
   const cell = (lbl, val, sub, cls, extra, unit) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}${extra || ""}</div><div class="v">${val}${unit ? `<small>${unit}</small>` : ""}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
   const a = apneaStats(sd);   // v2.6: Apnea chance cell removed from the card; apnea calc kept for the detail/trend code
   $("#sleepBody").innerHTML = `<div class="slTop">
-      <div class="slMain"><div class="v">${hm(m.sleepMin)}</div><div class="k">Sleep${span ? " · " + span : ""}</div></div>
+      <div class="slMain"><div class="v">${hmSp(m.sleepMin)}</div><div class="k">Sleep${span ? " · " + span : ""}</div></div>
       <div class="stages">${stage("deepMin","Deep","deep")}${stage("remMin","REM","rem")}${stage("coreMin","Core","core")}${stage("awakeMin","Awake","awake")}</div></div>
     <div class="slGrid slGrid7">   <!-- v2.6: one row of 7, Apnea chance cell dropped -->
       ${cell("O₂", numU(m.spo2Avg, 0, "%"), "", "o2")}
@@ -1030,7 +1031,7 @@ function stageSummary(sd){
   const m = merged(sd).m;
   const st = [["deepMin","Deep"],["remMin","REM"],["coreMin","Core"],["awakeMin","Awake"]];
   if (!st.some(([k]) => isNum(m[k]))) return "";
-  return "Stages: " + st.map(([k, l]) => `<span class="stgOne">${l} <b>${hm(m[k]).replace(" ", "&nbsp;")}</b></span>`).join(" · ");
+  return "Stages: " + st.map(([k, l]) => `<span class="stgOne">${l} <b>${hmSp(m[k]).replace(" ", "&nbsp;")}</b></span>`).join(" · ");
 }
 function sparkSVG(vals, col, labels, fmtV){
   const W = 340, H = 64, P = {l:4, r:4, t:16, b:14}, n = vals.length, bw = (W - P.l - P.r) / n;

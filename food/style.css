@@ -579,3 +579,13 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 #sleepCard .slGrid7 .sCell .k{font-size:9.5px;white-space:nowrap;letter-spacing:-.1px}
 #sleepCard .slGrid7 .sCell .v{font-size:16px;white-space:nowrap;line-height:1.15}
 #sleepCard .slGrid7 .sCell .td{font-size:8.5px;white-space:nowrap}
+
+/* ===== fd-v2.6.1: Sleep & Heart stage legend on one line ===== */
+#sleepCard .slTop{gap:6px}
+#sleepCard .slMain{min-width:0}
+#sleepCard .stages{flex-wrap:nowrap;gap:0 4px;margin-right:-2px}
+#sleepCard .stg{font-size:9.5px;gap:2px;letter-spacing:-.15px}
+#sleepCard .stg i{width:6px;height:6px}
+#sleepCard{padding-left:8px!important;padding-right:6px!important}
+#sleepCard .stages{gap:0 3px;margin-right:0}
+#sleepCard .stg{font-size:9px;letter-spacing:-.2px}
