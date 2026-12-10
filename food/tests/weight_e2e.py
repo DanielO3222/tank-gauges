@@ -79,8 +79,20 @@ try:
         pg.fill("#s_syncKey", "tok-full"); pg.dispatch_event("#s_syncKey", "change"); pg.click("#setClose"); wait_sync(pg)
         check(pg.is_visible("#weightCard"), f"{who}: Weight card visible")
         check(pg.is_visible("#sleepCard") == (who == "odisus"), f"{who}: Sleep & Heart card {'visible' if who=='odisus' else 'hidden'} as before")
-        tops = pg.evaluate("['#wAsOf','#wLost','#wToGo','#wNow'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return Math.round(r.top)})")
-        check(max(tops) - min(tops) < 22, f"{who}: date, lost, to go and big weight share one top row ({tops})")
+        lay = pg.evaluate("""()=>{const q=s=>document.querySelector(s).getBoundingClientRect();
+          const it=[...document.querySelectorAll('#weightCard .wItem')].map(e=>{const r=e.getBoundingClientRect();return {l:r.left,r:r.right,b:(e.querySelector('b')||e.querySelector('#wNow')).getBoundingClientRect().bottom}});
+          const lab=e=>e.nextElementSibling.getBoundingClientRect();
+          return {it, a:q('#wAsOf'), card:q('#weightCard'), lost:q('#wLost'), togo:q('#wToGo'),
+            lostLab:lab(document.querySelector('#wLost')), togoLab:lab(document.querySelector('#wToGo')),
+            fs:[parseFloat(getComputedStyle(document.querySelector('#wNow')).fontSize), parseFloat(getComputedStyle(document.querySelector('#wLost')).fontSize)]}}""")
+        it = lay["it"]
+        check(abs(it[0]["b"] - it[1]["b"]) < 8 and abs(it[1]["b"] - it[2]["b"]) < 3 and it[0]["r"] < it[1]["l"] < it[2]["l"], f"{who}: Weight/222.8, lost and to-go on one baseline, left to right")
+        check(lay["lost"]["right"] <= lay["lostLab"]["left"] + 1 and lay["togo"]["right"] <= lay["togoLab"]["left"] + 1 and abs(lay["lost"]["bottom"] - lay["lostLab"]["bottom"]) < 6,
+              f"{who}: '8.6 lost' and '57.8 to go' are inline (label right after value)")
+        g1, g2 = it[1]["l"] - it[0]["r"], it[2]["l"] - it[1]["r"]
+        check(abs(g1 - g2) < 4, f"{who}: even gaps between the three groups ({round(g1)}px, {round(g2)}px)")
+        check(lay["fs"][1] < lay["fs"][0], f"{who}: lost/to-go value smaller than the big weight {lay['fs']}")
+        check(lay["a"]["right"] >= lay["card"]["right"] - 16 and lay["a"]["bottom"] <= it[2]["b"] - 6, f"{who}: date small in the top-right corner")
         pg.click("#weightCard"); pg.wait_for_selector("#weightSheet:not([hidden])")
         check(pg.locator("#wBigChart svg").count() == 1 and pg.locator("#wBigChart .wDot").count() >= 1, f"{who}: sheet opens with big graph")
         check(pg.input_value("#wAddDate") == TD, f"{who}: add-weight date defaults to today ({pg.input_value('#wAddDate')})")
