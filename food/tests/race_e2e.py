@@ -4,6 +4,8 @@ BMI floor, stale), race file privacy (allow-listed keys only, no food/calorie fi
 Pulse consent flag, + menu typed meal save/sync. Screenshots -> /workspace/fuel-screens (not committed)."""
 import base64, hashlib, json, subprocess, sys, time
 from urllib.parse import urlparse, unquote
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from playwright.sync_api import sync_playwright
 APP = "/workspace/tank-gauges/app"; PORT = 8781; SS = "/workspace/fuel-screens"
 URL = f"http://127.0.0.1:{PORT}/food/"
@@ -22,8 +24,8 @@ from pathlib import Path as _P
 for _who in ("dan", "eduardo"):
     REPOS["DanielO3222/fuel-race"][f"race/avatars/{_who}.png"] = _P(f"/workspace/fuel-race/race/avatars/{_who}.png").read_bytes()
 put("DanielO3222/fuel-data", "log.json", {"schema": 1, "start": {"date": "2026-11-10", "lb": 231.4}, "goal": {"lb": 165},
-    "weights": [{"date": "2026-11-10", "lb": 231.4}, {"date": dshift(-3), "lb": 221.6}, {"date": dshift(-2), "lb": 221.0}, {"date": dshift(-1), "lb": 220.8}],
-    "days": {dshift(-1): {"weight": 220.8, "status": "reviewed", "totals": {"calories": 2250, "protein": 170, "fat": 70, "carbs": 220}}}})
+    "weights": [{"date": "2026-11-10", "lb": 231.4}, {"date": "2026-12-01", "lb": 221.6}, {"date": "2026-12-02", "lb": 221.0}, {"date": "2026-12-03", "lb": 220.8}],
+    "days": {"2026-12-03": {"weight": 220.8, "status": "reviewed", "totals": {"calories": 2250, "protein": 170, "fat": 70, "carbs": 220}}}})
 put("DanielO3222/fuel-eduardo", "log.json", {"schema": 1, "days": {}, "weights": []})
 TOKENS = {"tok-full": set(REPOS), "tok-norace": {"DanielO3222/fuel-data"}}
 WRITES = []
@@ -120,6 +122,7 @@ try:
 
     # ===== Odisus: existing iPhone (old keys, no profile yet) -> auto-lock =====
     co = newctx(b, IPHONE)
+    co.clock.install(time=datetime(2026, 12, 4, 12, 0, tzinfo=ZoneInfo("America/Denver")))   # fixed "today" = Fri Dec 4, before race start
     co.add_init_script("if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded',1);localStorage.setItem('fd-settings',JSON.stringify({syncKey:'tok-full',syncRepo:'DanielO3222/fuel-data',heightIn:68,startWeight:231.4,startDate:'2026-11-10',goalWeight:165}))}")
     po = page(co); po.goto(URL); po.wait_for_selector("#raceCard"); po.wait_for_timeout(500)
     prof = po.evaluate("JSON.parse(localStorage.getItem('fd-profile'))")

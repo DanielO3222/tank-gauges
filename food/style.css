@@ -445,3 +445,67 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 #dash #sleepCard{padding-top:5px;padding-bottom:3px}
 .slGrid{margin-top:3px;padding-top:3px}
 .sCell .td{line-height:1.1}
+
+/* ===== fd-v2.3: Apnea risk (screening) sub-row, Dan only ===== */
+.apnea{margin-top:5px;padding-top:5px;border-top:1px solid #2c2c2e}
+.apTitle{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+.apTitle small{font-weight:600;text-transform:none;letter-spacing:0}
+.apGrid{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;gap:6px;margin-top:3px;align-items:start}
+.apCell{min-width:0}
+.apCell .k{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.apCell .v{font-size:18px;font-weight:800;color:#fff;line-height:1.15;white-space:nowrap}
+.apCell .v small{font-size:10px;color:var(--mut);margin-left:2px;font-weight:700}
+.apCell .td{font-size:10px;color:var(--dim);white-space:nowrap;line-height:1.3}
+.apLine{display:flex;align-items:center;gap:6px}
+.miniSpark{flex:none}
+.riskPill{display:inline-block;padding:0 6px;border-radius:999px;font-weight:800;color:var(--r);border:1px solid var(--r);font-size:10px;text-transform:capitalize}
+.apNote{font-size:10px;color:var(--dim);margin-top:3px}
+.apHead{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.watch{font-size:10px;color:var(--w);white-space:nowrap;font-weight:700}
+.watch b{font-size:14px;margin-right:2px}
+.watch small{color:var(--dim);font-weight:600}
+.apOdds{margin-top:2px;line-height:1.1}
+.apOdds .big{font-size:24px;font-weight:800;color:#fff;letter-spacing:-.4px}
+.apOdds .lbl{font-size:12px;color:#fff;font-weight:600}
+.apOdds .sub{font-size:11px;color:var(--mut)}
+.apMain{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:2px}
+.apMain .apOdds{flex:1}
+.sbCell{text-align:right;flex:none}
+.apGrid{grid-template-columns:1.3fr 1fr;margin-top:3px}
+.apOdds .big{font-size:22px}
+/* fd-v2.3: Reviewed pill removed from Calories card; tighten it */
+#calCard.hero{padding:3px 14px!important}
+#calCard .ringWrap,#calCard .ringWrap svg{width:50px;height:50px}
+/* fd-v2.3 compact pass so the apnea tile clears the + button */
+.race{padding-top:4px;padding-bottom:4px}
+.track{height:48px}
+.micros{padding-top:4px!important;padding-bottom:4px!important}
+#dash .card{margin-bottom:5px}
+.macros{margin-bottom:5px}
+.slTop .slMain .v{font-size:21px}
+.apnea{margin-top:4px;padding-top:4px}
+.apOdds .big{font-size:21px}
+.apNote{margin-top:2px;line-height:1.2}
+.apCell .v{font-size:17px}
+.apGrid4{display:grid;grid-template-columns:1.25fr .95fr 1.25fr .95fr;gap:6px;margin-top:3px;align-items:start}
+.apGrid4 .odds .big2{font-size:22px;color:#fff}
+.apGrid4 .odds .k{color:#fff;font-size:10px}
+.miniSpark{width:40px;height:18px}
+/* fd-v2.3: squeeze rows above so the apnea tile sits above the + button on 390x844 */
+.card.act .aCell .td{display:block}
+.card.act{padding-top:4px!important;padding-bottom:4px!important}
+#macros .macro .t{display:block}
+#macros .macro{padding-top:4px;padding-bottom:4px}
+/* weight chart kept */
+#weightCard .prog{margin-top:4px}
+#microStrip{padding-top:3px!important;padding-bottom:3px!important}
+/* fd-v2.3: let the dashboard scroll clear of the fixed + button */
+#dash{padding-bottom:96px}
+/* fd-v2.3: + button moves to the bottom-right so it never covers the Sleep & Heart / apnea numbers */
+.fab{left:auto;right:14px;transform:none;width:60px;height:60px}
+.fab:active{transform:scale(.94)}
+#dash{padding-bottom:24px}
+.apNote{padding-right:64px}
+.apGrid4{grid-template-columns:1.5fr .9fr 1.15fr .85fr}
+.apGrid4 .odds .k{white-space:normal;line-height:1.15;overflow:visible}
+.apGrid4 .apCell .k{white-space:normal;line-height:1.15}

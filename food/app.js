@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.2";
+const APP_VERSION = "fd-v2.3";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
@@ -123,8 +123,8 @@ function dayLabel(d){ return d === today() ? "today" : fmtD(d, {weekday:"short",
 const FIELDS = ["weight","bmi","bodyFat","muscle","steps","activeCal","exerciseMin","distanceMi","standHrs"];
 const MICROS = ["fiber","addedSugar","satFat","sodium"];
 // v2.2: sleep is stored on the day it ended ("last night" = today's date)
-const SLEEP_NUM = ["sleepMin","deepMin","remMin","coreMin","awakeMin","spo2Avg","spo2Min","restingHr","hrv","respRate","walkingHr","breathingDist"];
-const SLEEP_STR = ["sleepStart","sleepEnd"];
+const SLEEP_NUM = ["sleepMin","deepMin","remMin","coreMin","awakeMin","spo2Avg","spo2Min","restingHr","hrv","respRate","walkingHr","breathingDist","stopBang"];
+const SLEEP_STR = ["sleepStart","sleepEnd","stopBangRisk","stopBangDate"];
 function sumEntries(es){ const t = {calories:0, protein:0, fat:0, carbs:0}; let any = false;
   (es||[]).forEach(e => {
     ["calories","protein","fat","carbs"].forEach(k => { if (isNum(e[k])){ t[k] += +e[k]; any = true; } });
@@ -220,8 +220,6 @@ function renderHero(){
   if (kc === null) $("#calLeft").textContent = "Target " + rangeTxt(S.cal) + (x.photos.length ? " · waiting for Pulse" : "");
   else if (kc > S.cal[1]) $("#calLeft").textContent = fmt(kc - S.cal[1]) + " over · target " + rangeTxt(S.cal);
   else $("#calLeft").textContent = (kc >= S.cal[0] ? "In range · " : fmt(S.cal[0]-kc) + "–" + fmt(S.cal[1]-kc) + " left · ") + "target " + rangeTxt(S.cal);
-  const b = $("#todayBadge"); b.className = "badge " + x.status;
-  b.textContent = STATUS_TXT[x.status] + (x.newSince ? ` · ${x.newSince} new` : "");
   const pct = kc === null ? "" : Math.round(kc / S.cal[1] * 100) + "%";
   $("#calRing").innerHTML = ring(kc, S.cal[1], kc !== null && kc > S.cal[1] ? "var(--bad)" : "var(--cal)", 132, 13,
     `<text x="66" y="64" text-anchor="middle" class="ringTxt" font-size="26">${kc === null ? "🍽" : pct}</text>
@@ -248,7 +246,7 @@ function renderWeight(){
   $("#wStart").textContent = "Start " + fmt(start, 1) + (startD() ? " · " + fmtD(startD(), {month:"short", day:"numeric"}) : "");
   $("#wGoal").textContent = "Goal " + fmt(goal, 0);
   // chart: scale weight dots + smoothed trend (EMA), last 60 days
-  const W = 340, H = 36, P = {l:30, r:8, t:4, b:11};   // v2.2: shorter weight card so Sleep & Heart fits
+  const W = 340, H = 30, P = {l:30, r:8, t:3, b:10};   // v2.2: shorter weight card so Sleep & Heart fits
   const pts = ws.filter(x => x.date >= addDays(sd, -60));
   if (!pts.length){ $("#wChart").innerHTML = ""; return; }
   const d0 = dObj(pts[0].date).getTime(), d1 = Math.max(dObj(sd).getTime(), d0 + 864e5);
@@ -902,7 +900,7 @@ function renderSleep(){
   card.hidden = !sleepDan(); if (!sleepDan()) return;
   const sd = sel(), m = merged(sd).m, any = hasSleep(m);
   $("#sleepWhen").textContent = (sd === today() ? "last night" : "night to " + shortD(sd));
-  if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>`; return; }
+  if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>` + apneaHTML(sd); return; }
   const span = m.sleepStart && m.sleepEnd && clockOf(m.sleepStart) ? `${clockOf(m.sleepStart)}–${clockOf(m.sleepEnd)}` : "";
   const stage = (k, lbl, cls) => `<span class="stg ${cls}"><i></i>${lbl} <b>${hm(m[k])}</b></span>`;
   const cell = (lbl, val, sub, cls) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}</div><div class="v">${val}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
@@ -915,8 +913,80 @@ function renderSleep(){
       ${cell("HRV", numU(m.hrv, 0, ""), "ms", "hrv")}
       ${cell("Resp rate", numU(m.respRate, 1, ""), "/min", "rr")}
       ${isNum(m.walkingHr) ? cell("Walking HR", numU(m.walkingHr, 0, ""), "bpm", "whr sm") : ""}
-      ${isNum(m.breathingDist) ? cell("Breathing", numU(m.breathingDist, 1, ""), "/hr", "bd sm") : ""}
-    </div>`;
+    </div>` + apneaHTML(sd);
+}
+/* v2.3 Apnea risk (screening) — Dan only. STOP-BANG = most recent day (<= selected) with a stopBang value. */
+const RISK_COL = {low:"#34c759", intermediate:"#ffd60a", high:"#ff453a"};
+function latestStopBang(sd){
+  const ds = new Set([...Object.keys(LOG.days || {}), ...Object.keys(DAYS)]);
+  const hit = [...ds].filter(d => d <= sd && isNum(merged(d).m.stopBang)).sort();
+  if (!hit.length) return null;
+  const d = hit[hit.length - 1], m = merged(d).m;
+  let risk = typeof m.stopBangRisk === "string" ? m.stopBangRisk.toLowerCase() : null;
+  if (!["low","intermediate","high"].includes(risk)) risk = null;   // never guess: Pulse sets the label
+  return {date: m.stopBangDate && /^\d{4}-\d\d-\d\d/.test(m.stopBangDate) ? m.stopBangDate.slice(0,10) : d, score: Math.round(+m.stopBang), risk};
+}
+function miniTrend(vals, col){
+  const W = 60, H = 22, n = vals.length, nums = vals.filter(isNum).map(Number);
+  if (nums.length < 2) return "";
+  let lo = Math.min(...nums), hi = Math.max(...nums); if (hi - lo < 1e-9){ lo -= 1; hi += 1; }
+  const X = i => 2 + i * (W - 4) / (n - 1), Y = v => 3 + (hi - v) / (hi - lo) * (H - 6);
+  let pts = []; const segs = [];
+  vals.forEach((v, i) => { if (isNum(v)) pts.push(`${X(i).toFixed(1)},${Y(+v).toFixed(1)}`); else if (pts.length){ segs.push(pts); pts = []; } });
+  if (pts.length) segs.push(pts);
+  const last = vals.map((v, i) => isNum(v) ? i : -1).filter(i => i >= 0).pop();
+  return `<svg class="miniSpark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">` + segs.map(sg => sg.length > 1 ? `<polyline points="${sg.join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : "").join("")
+    + `<circle cx="${X(last).toFixed(1)}" cy="${Y(+vals[last]).toFixed(1)}" r="2.5" fill="${col}"/></svg>`;
+}
+function apneaStats(sd){
+  const days = Array.from({length:7}, (_, i) => addDays(sd, i - 6)), ms = days.map(d => merged(d).m);
+  const bd = ms.map(m => m.breathingDist), bdN = bd.filter(isNum);
+  const o2 = ms.map(m => m.spo2Min), o2N = o2.filter(isNum);
+  return {bd, bdAvg: bdN.length ? bdN.reduce((a, b) => a + +b, 0) / bdN.length : null,
+    o2Low: o2N.length ? o2N.filter(v => +v < 90).length : null, o2N: o2N.length};
+}
+/* Chung 2012 BJA Table 4: STOP-BANG score -> [any OSA %, moderate-severe %] */
+const CHUNG = {0:[46,18], 1:[46,18], 2:[46,18], 3:[72,36], 4:[73,42], 5:[77,50], 6:[79,57], 7:[86,60], 8:[86,60]};
+const stopBangOdds = score => isNum(score) && CHUNG[Math.round(+score)] ? CHUNG[Math.round(+score)].slice() : null;
+/* Watch trend: last 7 nights (ending selected day) vs fixed baseline week Dec 3-9, 2026. Lower is better for all three. */
+const BASE_START = "2026-12-03", BASE_END = "2026-12-09";
+function windowStats(days){
+  const ms = days.map(d => merged(d).m), mean = arr => { const v = arr.filter(isNum).map(Number); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const o2 = ms.map(m => m.spo2Min).filter(isNum);
+  return {bd: mean(ms.map(m => m.breathingDist)), o2Low: o2.length ? o2.filter(v => +v < 90).length : null, awake: mean(ms.map(m => m.awakeMin)),
+    bdVals: ms.map(m => m.breathingDist)};
+}
+function watchTrend(sd){
+  const last = Array.from({length:7}, (_, i) => addDays(sd, i - 6));
+  const base = Array.from({length:7}, (_, i) => addDays(BASE_START, i));
+  const overlap = last[0] <= BASE_END && base[0] <= last[6];
+  const L = windowStats(last), B = windowStats(base);
+  let improved = 0, worse = 0, compared = 0; const detail = {};
+  [["bd","breathingDist"],["o2Low","O2 low nights"],["awake","awake"]].forEach(([k]) => {
+    if (L[k] === null || B[k] === null){ detail[k] = "na"; return; }
+    compared++;
+    if (L[k] < B[k] - 1e-9){ improved++; detail[k] = "better"; } else if (L[k] > B[k] + 1e-9){ worse++; detail[k] = "worse"; } else detail[k] = "same";
+  });
+  let dir = "flat";
+  if (!overlap && compared >= 2){ if (improved >= 2) dir = "better"; else if (worse >= 2) dir = "worse"; }
+  return {dir, overlap, compared, improved, worse, detail, last:L, base:B};
+}
+const TREND_STYLE = {better:{arrow:"↓", col:"#34c759", word:"improving"}, worse:{arrow:"↑", col:"#ff453a", word:"worsening"}, flat:{arrow:"→", col:"#8a8a8e", word:"no clear change"}};
+function apneaHTML(sd){
+  const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null, wt = watchTrend(sd), ts = TREND_STYLE[wt.dir];
+  const col = sb ? RISK_COL[sb.risk] : "#8a8a8e";
+  const sbDate = sb ? fmtD(sb.date, {month:"short", day:"numeric"}) : "";
+  return `<div class="apnea" id="apneaTile">
+    <div class="apHead"><span class="apTitle">Apnea risk <small>(screening)</small></span>
+      <span class="watch" id="watchTrend" style="--w:${ts.col}" title="Watch trend vs Dec 3–9 baseline"><b>${ts.arrow}</b> Watch trend vs Dec 3–9 baseline <small>(doesn't change the %)</small></span></div>
+    <div class="apGrid4">
+      <div class="apCell odds">${odds ? `<div class="v big2">~${odds[0]}%</div><div class="k">chance of some sleep apnea</div><div class="td">${odds[1]}% moderate–severe</div>` : `<div class="v big2">—</div><div class="k">chance of some sleep apnea</div>`}</div>
+      <div class="apCell"><div class="k">STOP-BANG</div><div class="v" style="color:${col}">${sb ? sb.score + "<small>/8</small>" : "—"}</div>
+        <div class="td">${sb ? (sb.risk ? `<span class="riskPill" style="--r:${col}">${sb.risk}</span>` : "") + " " + sbDate : ""}</div></div>
+      <div class="apCell"><div class="k">Breathing dist. 7d</div><div class="apLine"><span class="v" style="color:#ff9f0a">${a.bdAvg === null ? "—" : fmt(a.bdAvg, 1)}</span>${miniTrend(a.bd, "#ff9f0a")}</div><div class="td">/hr avg</div></div>
+      <div class="apCell"><div class="k">O₂ low &lt; 90%</div><div class="v">${a.o2Low === null ? "—" : a.o2Low}<small>${a.o2Low === null ? "" : "/7 nights"}</small></div></div>
+    </div>
+    <div class="apNote">Based on checklist score (Chung 2012, older surgical patients). Screening, not a diagnosis. Ask about a sleep study.</div></div>`;
 }
 function sparkSVG(vals, col, labels, fmtV){
   const W = 340, H = 64, P = {l:4, r:4, t:16, b:14}, n = vals.length, bw = (W - P.l - P.r) / n;
@@ -965,7 +1035,7 @@ function openSleep(){
     ["Walking HR", "walkingHr", "#ff6482", v => String(Math.round(v)), 0, "bpm"],
     ["Breathing disturbances", "breathingDist", "#ff9f0a", v => v.toFixed(1), 1, "/hr"]];
   M.forEach(([title, k, col, fv, dp, u]) => {
-    if ((k === "walkingHr" || k === "breathingDist") && !ms.some(m => isNum(m[k]))) return;   // optional: only if present
+    if (k === "walkingHr" && !ms.some(m => isNum(m[k]))) return;   // optional: only if present (breathing dist. always shown, v2.3)
     const a = avg(k);
     blocks.push(row(title, sparkSVG(ms.map(m => m[k]), col, labels, fv), a === null ? "" : "avg " + fmt(a, dp) + (u ? " " + u : "")));
   });
@@ -991,7 +1061,7 @@ document.addEventListener("click", e => {
   if (!isNum(S.startWeight) && LOG.start && isNum(LOG.start.lb)){ S.startWeight = LOG.start.lb; S.startDate = LOG.start.date; }
   if (!isNum(S.goalWeight) && LOG.goal && isNum(LOG.goal.lb)) S.goalWeight = LOG.goal.lb;
   saveSettings(); readSettings.lastOn = syncOn(); if (syncOn() && SQ.length) syncState = "pending";
-  window.__fuel = {renderSleep, openSleep, syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
+  window.__fuel = {stopBangOdds, watchTrend, renderSleep, openSleep, syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
   render(); refresh();
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if ("serviceWorker" in navigator){

@@ -37,6 +37,8 @@ NUM = ["weight", "bmi", "bodyFat", "muscle", "steps", "activeCal", "exerciseMin"
 # fd-v2.2 sleep & heart (Dan). Sleep is stored on the day it ended.
 SLEEP = ["sleepMin", "deepMin", "remMin", "coreMin", "awakeMin", "spo2Avg", "spo2Min", "restingHr", "hrv", "respRate", "walkingHr", "breathingDist"]
 TIMES = ["sleepStart", "sleepEnd"]   # ISO strings
+APNEA_NUM = ["stopBang"]                          # fd-v2.3: STOP-BANG score 0-8
+APNEA_STR = ["stopBangRisk", "stopBangDate"]      # low|intermediate|high, ISO date
 MICROS = ("fiber", "addedSugar", "satFat", "sodium")
 
 def git(*a, check=True):
@@ -112,13 +114,21 @@ def main():
             k, _, v = kv.partition("=")
             if k in NUM or k in SLEEP:
                 day[k] = None if v == "" else num(v)
-            elif k in TIMES:
-                day[k] = None if v == "" else v
+            elif k in TIMES or k in APNEA_STR:
+                if k == "stopBangRisk" and v and v.lower() not in ("low", "intermediate", "high"):
+                    sys.exit("--set stopBangRisk: use low, intermediate or high")
+                day[k] = None if v == "" else (v.lower() if k == "stopBangRisk" else v)
+            elif k in APNEA_NUM:
+                if v == "": day[k] = None
+                else:
+                    n = num(v)
+                    if not (0 <= n <= 8): sys.exit("--set stopBang: must be 0-8")
+                    day[k] = n
             elif k in MICROS:
                 day.setdefault("totals", {})[k] = None if v == "" else num(v)
                 if day["totals"][k] is None: day["totals"].pop(k, None)
             else:
-                sys.exit(f"--set: unknown field {k} (use {', '.join(NUM + SLEEP + TIMES + list(MICROS))})")
+                sys.exit(f"--set: unknown field {k} (use {', '.join(NUM + SLEEP + TIMES + APNEA_NUM + APNEA_STR + list(MICROS))})")
         if a.note is not None: day["pulseNote"] = a.note
         if a.weight: day["weight"] = num(a.weight[1])
         if day.get("entries") and not day.get("totals"): day["totals"] = totals(day["entries"])

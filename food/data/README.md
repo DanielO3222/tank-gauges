@@ -134,3 +134,27 @@ in `log.json`, then a nested `manual` block if one exists there.
 ```bash
 python3 tools/pulse_update.py --date 2026-12-09 --set sleepMin=432 deepMin=68 remMin=102 coreMin=240 awakeMin=22 sleepStart=2026-12-08T22:41:00-07:00 sleepEnd=2026-12-09T06:15:00-07:00 spo2Avg=96 spo2Min=91 restingHr=58 hrv=44 respRate=14.6
 ```
+
+## fd-v2.3: Apnea risk (screening) — Dan only
+
+Top-level keys in `log.json` → `days/<date>` (Pulse writes them with `pulse_update.py --set`):
+
+| key | value |
+|---|---|
+| stopBang | integer 0–8 (STOP-BANG score) |
+| stopBangRisk | `low`, `intermediate` or `high` |
+| stopBangDate | ISO date, e.g. 2026-12-09 |
+
+The tile uses the most recent day (on or before the selected day) that has `stopBang`. Breathing disturbances 7-day
+average/mini trend use `breathingDist`; "N of last 7 nights with O₂ low < 90%" counts days with `spo2Min` < 90.
+
+```bash
+python3 tools/pulse_update.py --date 2026-12-09 --set stopBang=3 stopBangRisk=high stopBangDate=2026-12-09
+```
+
+App-computed (no new keys), fd-v2.3:
+- Published odds from `stopBang` (Chung 2012 BJA Table 4), score → any OSA / moderate-severe:
+  0–2 → 46/18%, 3 → 72/36%, 4 → 73/42%, 5 → 77/50%, 6 → 79/57%, 7–8 → 86/60%.
+- Watch trend arrow: last 7 nights vs fixed baseline week Dec 3–9, 2026 on breathingDist avg, nights with spo2Min < 90,
+  awakeMin avg (lower is better). Green ↓ if ≥2 of 3 improved, red ↑ if ≥2 of 3 worse, gray → otherwise (windows overlap
+  or fewer than 2 metrics comparable).

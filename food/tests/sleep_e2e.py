@@ -32,7 +32,7 @@ try:
     check("7h 12m" in txt and "1h 08m" in txt and "1h 42m" in txt and "4h 00m" in txt and "22m" in txt, "sleep total + deep/REM/core/awake shown")
     check("10:41pm" in txt and "6:15am" in txt, "sleep start–end times shown")
     check("96%" in txt and "low 91%" in txt and "58" in txt and "44" in txt and "14.6" in txt, "blood O2 avg/low, resting HR, HRV, resp rate shown")
-    check("Breathing" not in txt and "Walking" not in txt, "walking HR / breathing disturbances hidden when absent")
+    check("Walking" not in pg.text_content(".slGrid") and "Breathing" not in pg.text_content(".slGrid"), "sleep metrics grid hides walking HR / breathing when absent (apnea tile shows breathing)")
     pos = pg.evaluate("""()=>{const g=s=>{const r=document.querySelector(s).getBoundingClientRect();return {t:Math.round(r.top),b:Math.round(r.bottom),h:Math.round(r.height)}};
       const f=document.querySelector('#fab').getBoundingClientRect(); return {cal:g('#calCard'),w:g('#weightCard'),s:g('#sleepCard'),fabTop:Math.round(f.top)}}""")
     check(pos["s"]["t"] >= pos["w"]["b"] - 1, f"sleep row is under the weight card {pos}")
@@ -48,7 +48,7 @@ try:
     pg.click("#sleepCard"); pg.wait_for_selector("#sleepSheet:not([hidden])"); pg.wait_for_timeout(300)
     tr = pg.text_content("#sleepTrend")
     check("Sleep · stages" in tr and "Blood O" in tr and "Resting HR" in tr and "HRV" in tr and "Resp rate" in tr, "tap opens 7-day trend with sleep stages + heart metrics")
-    check("Breathing" not in tr and "Walking" not in tr, "trend hides optional metrics when absent")
+    check("Breathing disturbances" in tr and "Walking" not in tr, "trend always shows breathing disturbances (v2.3); walking HR hidden when absent")
     pg.screenshot(path=SS + "/sleep-trend-test.png")
     pg.click("#sleepClose")
     # missing value -> em dash

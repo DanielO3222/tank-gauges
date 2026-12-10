@@ -159,7 +159,7 @@ try:
     pg.screenshot(path=SS + "/day-full.png", full_page=True); pg.screenshot(path=SS + "/day-compact.png", full_page=True)
     pg.reload(); pg.wait_for_selector("#todayList .food img"); pg.wait_for_timeout(800)
     check(pg.inner_text("#calEaten") == "1,280", "dashboard calories 1,280 from Pulse: " + pg.inner_text("#calEaten"))
-    check("Reviewed" in pg.inner_text("#todayBadge"), "dashboard badge Reviewed")
+    check("Reviewed" in pg.inner_text("#hdrSendSt") and pg.query_selector("#todayBadge") is None, "Reviewed shown in header Send button; badge removed from Calories card (v2.3)")
     check(pg.inner_text("#wNow") == "229.8", "phone weight 229.8 wins over Pulse 230.1 for today")
     pg.evaluate("window.scrollTo(0,0)"); pg.wait_for_timeout(200); pg.screenshot(path=SS + "/dashboard-screen.png")
     a7 = pg.inner_text("#actRow"); check("8,278" in a7 and "3 days" in pg.inner_text("#actN"), "7-day avg steps (8535+10200+6100)/3 = 8,278: " + a7.replace("\n", " | ") + " / " + pg.inner_text("#actN"))
