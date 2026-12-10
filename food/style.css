@@ -510,7 +510,7 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 .apGrid4 .odds .k{white-space:normal;line-height:1.15;overflow:visible}
 .apGrid4 .apCell .k{white-space:normal;line-height:1.15}
 
-/* ===== fd-v2.4: compact Sleep & Heart card (Dan only) ===== */
+/* ===== fd-v2.5: compact Sleep & Heart card (Dan only) ===== */
 #sleepCard{position:relative;padding:6px 10px 5px!important}
 .slCorner{position:absolute;top:6px;right:10px;font-size:10px}
 .slLine{line-height:1.1;padding-right:44px;white-space:nowrap}
@@ -539,7 +539,7 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 .apDRow.muted{justify-content:flex-start;flex-wrap:wrap;gap:2px 4px}
 .apLine1{font-size:10.5px;letter-spacing:-.1px}
 .trStages{text-align:center;margin-top:3px} .trStages b{color:#fff}
-/* ===== fd-v2.4 (Dan's revised plan): vitals grid + 3 apnea stats, no separate apnea section ===== */
+/* ===== fd-v2.5 (Dan's revised plan): vitals grid + 3 apnea stats, no separate apnea section ===== */
 .slGrid4{grid-template-columns:repeat(4,1fr);row-gap:6px}
 .sCell.bd .v{color:#ff9f0a}
 .sbTag{display:inline-block;margin-left:3px;padding:0 5px;border-radius:999px;font-size:9px;font-weight:800;color:var(--r);border:1px solid var(--r);vertical-align:1px}
