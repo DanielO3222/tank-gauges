@@ -1,7 +1,7 @@
 /* Fuel — food & weight tracker. Photos/notes/manual entries live on the phone (IndexedDB + localStorage).
    Pulse (health bot) reviews submitted days and writes its numbers to data/log.json, which this app merges in. */
 "use strict";
-const APP_VERSION = "fd-v2.5";
+const APP_VERSION = "fd-v2.6";
 const TZ = "America/Denver";
 const $ = s => document.querySelector(s);
 /* ---------- profiles (v2.0): each phone locks to one racer ---------- */
@@ -245,23 +245,66 @@ function renderWeight(){
   $("#wPct").textContent = Math.round(pct * 100) + "% there";
   $("#wStart").textContent = "Start " + fmt(start, 1) + (startD() ? " · " + fmtD(startD(), {month:"short", day:"numeric"}) : "");
   $("#wGoal").textContent = "Goal " + fmt(goal, 0);
-  // chart: scale weight dots + smoothed trend (EMA), last 60 days
-  const W = 340, H = 30, P = {l:30, r:8, t:3, b:10};   // v2.2: shorter weight card so Sleep & Heart fits
+  // chart: scale weight dots + smoothed trend (EMA), last 60 days (v2.6: taller, x labels in their own strip)
   const pts = ws.filter(x => x.date >= addDays(sd, -60));
-  if (!pts.length){ $("#wChart").innerHTML = ""; return; }
+  $("#wChart").innerHTML = pts.length ? weightChartSVG(pts, sd, {W:340, H:58, P:{l:30, r:8, t:5, b:15}, fs:10}) : "";
+}
+/* shared weight chart (card sparkline + big sheet) */
+function weightChartSVG(pts, sd, o){
+  const {W, H, P} = o, fs = o.fs || 10, big = !!o.big;
   const d0 = dObj(pts[0].date).getTime(), d1 = Math.max(dObj(sd).getTime(), d0 + 864e5);
   let lo = Math.min(...pts.map(p => p.lb)), hi = Math.max(...pts.map(p => p.lb));
   if (hi - lo < 6){ const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; } lo = Math.floor(lo - 1); hi = Math.ceil(hi + 1);
   const X = d => P.l + (dObj(d).getTime() - d0) / (d1 - d0) * (W - P.l - P.r), Y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
   let ema = null; const tr = pts.map(p => (ema = ema === null ? p.lb : ema + 0.25 * (p.lb - ema), [X(p.date), Y(ema)]));
-  const grid = [hi, (hi+lo)/2, lo].map(v => `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2c2c2e"/><text x="${P.l-6}" y="${Y(v)+4}" text-anchor="end" fill="#8a8a8e" font-size="10">${Math.round(v)}</text>`).join("");
-  const line = tr.length > 1 ? `<polyline points="${tr.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--wt)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "";
-  const dots = pts.map(p => `<circle cx="${X(p.date).toFixed(1)}" cy="${Y(p.lb).toFixed(1)}" r="3.5" fill="#000" stroke="#d9a6ff" stroke-width="1.6"/>`).join("");
-  const ax = `<text x="${P.l}" y="${H-6}" fill="#8a8a8e" font-size="10">${fmtD(pts[0].date,{month:"short",day:"numeric"})}</text><text x="${W-P.r}" y="${H-6}" text-anchor="end" fill="#8a8a8e" font-size="10">${sd === today() ? "Today" : shortD(sd)}</text>`;
-  const hint = pts.length < 2 ? `<text x="${(W+P.l)/2}" y="${H/2}" text-anchor="middle" fill="#8a8a8e" font-size="11">Log weigh-ins to see your trend</text>` : "";
-  $("#wChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}">${grid}${line}${dots}${ax}${hint}</svg>`;
+  const ticks = big ? [hi, hi - (hi-lo)/3, hi - 2*(hi-lo)/3, lo] : [hi, (hi+lo)/2, lo];
+  const grid = ticks.map(v => `<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2c2c2e"/><text x="${P.l-6}" y="${Y(v)+fs*0.35}" text-anchor="end" fill="#8a8a8e" font-size="${fs}">${Math.round(v)}</text>`).join("");
+  const line = tr.length > 1 ? `<polyline points="${tr.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--wt)" stroke-width="${big ? 3 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>` : "";
+  const dots = pts.map((p, i) => `<circle class="wDot" data-i="${i}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.lb).toFixed(1)}" r="${big ? 4.5 : 3.5}" fill="#000" stroke="#d9a6ff" stroke-width="1.6"/>`
+    + (big ? `<circle class="wHit" data-i="${i}" cx="${X(p.date).toFixed(1)}" cy="${Y(p.lb).toFixed(1)}" r="14" fill="transparent"/>` : "")).join("");
+  // x labels live below the plot (plot ends at H - P.b), so they never collide with the lowest y label
+  const yb = H - 3;
+  let ax = `<line x1="${P.l}" x2="${W-P.r}" y1="${H-P.b+2}" y2="${H-P.b+2}" stroke="#2c2c2e"/>`;
+  if (big){
+    const n = 4;
+    for (let k = 0; k <= n; k++){ const t = d0 + (d1 - d0) * k / n, d = new Date(t).toISOString().slice(0,10);
+      ax += `<text x="${(P.l + (W-P.l-P.r) * k / n).toFixed(1)}" y="${yb}" text-anchor="${k === 0 ? "start" : k === n ? "end" : "middle"}" fill="#8a8a8e" font-size="${fs}">${fmtD(d,{month:"short",day:"numeric"})}</text>`; }
+  } else ax += `<text x="${P.l}" y="${yb}" fill="#8a8a8e" font-size="${fs}">${fmtD(pts[0].date,{month:"short",day:"numeric"})}</text><text x="${W-P.r}" y="${yb}" text-anchor="end" fill="#8a8a8e" font-size="${fs}">${sd === today() ? "Today" : shortD(sd)}</text>`;
+  const hint = pts.length < 2 ? `<text x="${(W+P.l)/2}" y="${(H-P.b)/2}" text-anchor="middle" fill="#8a8a8e" font-size="11">Log weigh-ins to see your trend</text>` : "";
+  return `<svg viewBox="0 0 ${W} ${H}">${grid}${line}${dots}${ax}${hint}</svg>`;
 }
-
+/* v2.6 weight sheet: big graph of all weigh-ins + add weight */
+let wSheetPts = [];
+function openWeightSheet(){
+  const sd = sel(), ws = weightSeries().filter(w => w.date <= sd), cur = ws.length ? ws[ws.length-1] : null, start = startW(), goal = goalW();
+  wSheetPts = ws;
+  $("#wBigChart").innerHTML = ws.length ? weightChartSVG(ws, sd, {W:340, H:210, P:{l:32, r:10, t:10, b:22}, fs:11, big:true}) : `<div class="muted sm">No weigh-ins yet.</div>`;
+  const lost = cur && isNum(start) ? start - cur.lb : null;
+  $("#wSheetStats").textContent = cur ? `${fmt(cur.lb,1)} lb · ${lost === null ? "" : (lost >= 0 ? fmt(lost,1) + " lost" : fmt(-lost,1) + " gained") + " · "}${isNum(goal) ? fmt(Math.max(0, cur.lb - goal),1) + " to go · " : ""}${ws.length} weigh-in${ws.length === 1 ? "" : "s"}` : "";
+  $("#wTip").textContent = "Tap a dot to see its date and weight.";
+  $("#wAddLb").value = ""; $("#wAddDate").value = today(); $("#wAddDate").max = today();
+  $("#weightSheet").hidden = false;
+}
+$("#weightCard").onclick = openWeightSheet;
+$("#weightClose").onclick = () => $("#weightSheet").hidden = true;
+$("#weightSheet").onclick = e => { if (e.target.id === "weightSheet") $("#weightSheet").hidden = true; };
+$("#wBigChart").addEventListener("click", e => {
+  const c = e.target.closest("[data-i]"); if (!c) return;
+  const p = wSheetPts[+c.dataset.i]; if (!p) return;
+  $("#wTip").innerHTML = `<b>${fmtD(p.date,{weekday:"short", month:"short", day:"numeric", year:"numeric"})}</b> · ${fmt(p.lb, 1)} lb`;
+  $("#wBigChart").querySelectorAll(".wDot").forEach(d => d.classList.toggle("on", d.dataset.i === c.dataset.i));
+});
+$("#wAddSave").onclick = async () => {
+  const v = $("#wAddLb").value.trim().replace(/,/g, "."), d = $("#wAddDate").value || today();
+  if (!isNum(v) || +v < 50 || +v > 800){ toast("Enter a weight in lb"); return; }
+  if (!/^\d{4}-\d\d-\d\d$/.test(d) || d > today()){ toast("Pick today or an earlier date"); return; }
+  await flushEdits();
+  const p = phoneDay(d); p.manual = p.manual || {}; p.manual.weight = Math.round(+v * 10) / 10;
+  await savePhoneDay(d);          // same path as the day-view Weight field: IndexedDB + days/<date>.json sync; race updates after sync
+  render(); if (curDay) fillDayInputs();
+  openWeightSheet();
+  toast("Weight saved for " + dayLabel(d) + (syncOn() ? " · syncing" : ""));
+};
 function renderStats(){
   const asOf = l => l ? (l.date === today() ? "today" : l.date === sel() ? shortD(l.date) : fmtD(l.date, {month:"short", day:"numeric"})) + (l.src === "auto" ? " · from height" : "") : "enter in day view";
   const b = latest("bmi"); $("#bmi").textContent = b ? fmt(b.v, 1) : "—"; $("#bmiSub").textContent = b ? asOf(b) : (heightIn() ? "log a weight" : "add height in Settings");
@@ -904,23 +947,20 @@ function renderSleep(){
   if (!any){ $("#sleepBody").innerHTML = `<div class="slEmpty muted xs">No sleep or heart data yet</div>`; return; }
   const span = m.sleepStart && m.sleepEnd && clockOf(m.sleepStart) ? `${clockOf(m.sleepStart)}–${clockOf(m.sleepEnd)}` : "";
   const stage = (k, lbl, cls) => `<span class="stg ${cls}"><i></i>${lbl} <b>${hm(m[k])}</b></span>`;
-  const cell = (lbl, val, sub, cls, extra) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}${extra || ""}</div><div class="v">${val}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
-  const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null;
-  const col = sb && sb.risk ? RISK_COL[sb.risk] : "#8a8a8e";
-  const tag = sb ? `<span class="sbTag" style="--r:${col}">${sb.risk ? sb.risk[0].toUpperCase() + sb.risk.slice(1) : "SB " + sb.score}</span>` : "";
+  const cell = (lbl, val, sub, cls, extra, unit) => `<div class="sCell ${cls || ""}"><div class="k">${lbl}${extra || ""}</div><div class="v">${val}${unit ? `<small>${unit}</small>` : ""}</div>${sub ? `<div class="td">${sub}</div>` : ""}</div>`;
+  const a = apneaStats(sd);   // v2.6: Apnea chance cell removed from the card; apnea calc kept for the detail/trend code
   $("#sleepBody").innerHTML = `<div class="slTop">
       <div class="slMain"><div class="v">${hm(m.sleepMin)}</div><div class="k">Sleep${span ? " · " + span : ""}</div></div>
       <div class="stages">${stage("deepMin","Deep","deep")}${stage("remMin","REM","rem")}${stage("coreMin","Core","core")}${stage("awakeMin","Awake","awake")}</div></div>
-    <div class="slGrid slGrid4">
-      ${cell("Blood O₂", numU(m.spo2Avg, 0, "%"), isNum(m.spo2Min) ? "low " + fmt(m.spo2Min) + "%" : "", "o2")}
-      ${cell("Resting HR", numU(m.restingHr, 0, ""), "bpm", "hr")}
-      ${cell("HRV", numU(m.hrv, 0, ""), "ms", "hrv")}
-      ${cell("Resp rate", numU(m.respRate, 1, ""), "/min", "rr")}
-      ${cell("Walking HR", numU(m.walkingHr, 0, ""), "bpm", "whr")}
-      ${cell("Breathing dist.", numU(a.bdAvg, 1, "/hr"), "7d avg", "bd")}
-      ${cell("O₂ low &lt;90", a.o2Low === null ? "—" : String(a.o2Low), "/7 nights", "o2l")}
-      ${cell("Apnea chance", odds ? "~" + odds[0] + "<small>%</small>" : "—", tag, "ap", ` <button type="button" class="apInfo" id="apneaInfo" aria-label="Apnea screening details" aria-expanded="${apneaOpen}">ⓘ</button>`)}
-    </div>` + apneaDetailHTML(sd);
+    <div class="slGrid slGrid7">   <!-- v2.6: one row of 7, Apnea chance cell dropped -->
+      ${cell("O₂", numU(m.spo2Avg, 0, "%"), "", "o2")}
+      ${cell("RHR", numU(m.restingHr, 0, ""), "", "hr")}
+      ${cell("HRV", numU(m.hrv, 0, ""), "", "hrv")}
+      ${cell("Resp", numU(m.respRate, 1, ""), "", "rr")}
+      ${cell("Walk HR", numU(m.walkingHr, 0, ""), "", "whr")}
+      ${cell("Breath", numU(a.bdAvg, 1, ""), "7d avg", "bd")}
+      ${cell("O₂&lt;90", a.o2Low === null ? "—" : String(a.o2Low), "/7 nts", "o2l")}
+    </div>`;   // v2.6: apnea detail no longer rendered on the card (Apnea chance cell + its info button removed); apneaDetailHTML kept
 }
 function apneaDetailHTML(sd){
   const sb = latestStopBang(sd), a = apneaStats(sd), odds = sb ? stopBangOdds(sb.score) : null, wt = watchTrend(sd), ts = TREND_STYLE[wt.dir];
@@ -1069,7 +1109,7 @@ document.addEventListener("click", e => {
   if (!isNum(S.startWeight) && LOG.start && isNum(LOG.start.lb)){ S.startWeight = LOG.start.lb; S.startDate = LOG.start.date; }
   if (!isNum(S.goalWeight) && LOG.goal && isNum(LOG.goal.lb)) S.goalWeight = LOG.goal.lb;
   saveSettings(); readSettings.lastOn = syncOn(); if (syncOn() && SQ.length) syncState = "pending";
-  window.__fuel = {stopBangOdds, watchTrend, renderSleep, openSleep, syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
+  window.__fuel = {dayDoc, days:() => DAYS, stopBangOdds, watchTrend, renderSleep, openSleep, syncAll, runSync, raceCalc, raceEntry, addMeal, loadAvatar, avatarPath, avatars:() => AVATARS, state:() => ({syncState, q:SQ.length, logSrc, msg:syncMsg, race:RACE, pid:PID})};   // for tests
   render(); refresh();
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if ("serviceWorker" in navigator){

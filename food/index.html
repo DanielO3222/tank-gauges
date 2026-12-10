@@ -67,14 +67,15 @@
     <section class="macros" id="macros"></section>
 
     <!-- weight -->
-    <section class="card" id="weightCard">
-      <div class="cardHead"><span>Weight</span><span class="muted" id="wAsOf"></span></div>
-      <div class="wRow">
-        <div><div class="bignum"><span id="wNow">—</span><small> lb</small></div></div>
+    <section class="card" id="weightCard" role="button" aria-label="Weight, tap for big graph or to add a weight">
+      <div class="wTop">
+        <span class="wTitle">Weight</span>
+        <div class="bignum wBig"><span id="wNow">—</span><small> lb</small></div>
         <div class="wStats">
           <div><b id="wLost">—</b><span>lost</span></div>
           <div><b id="wToGo">—</b><span>to go</span></div>
         </div>
+        <span class="muted wAsOf" id="wAsOf"></span>
       </div>
       <div class="prog"><i id="wProg"></i></div>
       <div class="progLbl"><span id="wStart">Start 231.4</span><span id="wPct"></span><span id="wGoal">Goal 165</span></div>
@@ -180,6 +181,24 @@
       <div class="setHead"><span class="sheetTitle">Sleep &amp; Heart · 7 days</span><button class="iconbtn" id="sleepClose" aria-label="Close">✕</button></div>
       <div class="muted sm" id="sleepTrendWhen"></div>
       <div id="sleepTrend"></div>
+    </div>
+  </div>
+
+  <!-- weight sheet: big graph + add weight (v2.6) -->
+  <div id="weightSheet" class="sheet" hidden>
+    <div class="sheetBox">
+      <div class="setHead"><span class="sheetTitle">Weight</span><button class="iconbtn" id="weightClose" aria-label="Close">✕</button></div>
+      <div class="wSheetStats muted sm" id="wSheetStats"></div>
+      <div id="wBigChart" class="wBigChart"></div>
+      <div class="wTip muted sm" id="wTip">Tap a dot to see its date and weight.</div>
+      <div class="wAdd">
+        <div class="wAddTitle">Add weight</div>
+        <div class="wAddRow">
+          <label class="fld">Weight (lb)<input id="wAddLb" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 221.4"></label>
+          <label class="fld">Date<input id="wAddDate" type="date"></label>
+        </div>
+        <button class="sheetBtn primary" id="wAddSave">Save weight</button>
+      </div>
     </div>
   </div>
 

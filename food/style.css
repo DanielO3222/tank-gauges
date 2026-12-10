@@ -547,3 +547,35 @@ img.av.photo{border:0;border-radius:0;object-fit:contain;background:transparent;
 .apDetail{margin-top:5px;padding:5px 8px;background:#111;border-radius:10px;font-size:11px;color:#ddd}
 .apDRow{display:flex;justify-content:space-between;align-items:center;gap:8px;line-height:1.35}
 .apDRow.watch{color:var(--w);font-weight:700}
+
+/* ===== fd-v2.6: compact Weight card top row, taller sparkline, weight sheet (big graph + add weight) ===== */
+#weightCard{cursor:pointer}
+#weightCard .wTop{display:flex;align-items:flex-start;gap:10px}
+#weightCard .wTitle{font-size:15px;font-weight:700;line-height:32px}
+#weightCard .wBig{flex:1;font-size:30px;line-height:1}
+#weightCard .wBig small{font-size:14px;font-weight:600;color:var(--mut)}
+#weightCard .wStats{gap:14px;margin-right:6px}
+#weightCard .wStats b{font-size:17px;line-height:1.1}
+#weightCard .wStats span{font-size:11px}
+#weightCard .wAsOf{font-size:11px;margin-left:2px;line-height:14px}
+#weightCard .prog{margin-top:6px}
+#weightCard .chart{margin-top:3px}
+#weightSheet .wSheetStats{margin:-4px 0 6px}
+.wBigChart svg{display:block;width:100%;height:auto}
+.wBigChart .wDot.on{fill:#d9a6ff;stroke:#fff}
+.wBigChart .wHit{cursor:pointer}
+#weightSheet .wTip{min-height:18px;margin:4px 0 10px;text-align:center}
+#weightSheet .wTip b{color:#fff}
+#weightSheet .wAdd{border-top:1px solid #2c2c2e;padding-top:10px}
+#weightSheet .wAddTitle{font-weight:700;margin-bottom:8px}
+#weightSheet .wAddRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+#weightSheet .fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}
+#weightSheet .fld input{font-size:18px;padding:10px;border-radius:12px;border:1px solid #3a3a3c;background:#1c1c1e;color:#fff;min-width:0;color-scheme:dark}
+#weightSheet #wAddSave{width:100%}
+
+/* ===== fd-v2.6: Sleep & Heart vitals — one row of 7 (Apnea chance cell removed) ===== */
+#sleepCard .slGrid7{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#sleepCard .slGrid7 .sCell{padding:3px 1px 2px;min-width:0;text-align:center}
+#sleepCard .slGrid7 .sCell .k{font-size:9.5px;white-space:nowrap;letter-spacing:-.1px}
+#sleepCard .slGrid7 .sCell .v{font-size:16px;white-space:nowrap;line-height:1.15}
+#sleepCard .slGrid7 .sCell .td{font-size:8.5px;white-space:nowrap}
