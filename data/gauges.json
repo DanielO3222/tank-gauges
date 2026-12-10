@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-06T14:10:26-07:00",
+ "updated": "2026-12-10T10:18:43-07:00",
  "max_ft": 20,
  "default_lease": "bringelson",
  "default_route": "route-3",
@@ -627,6 +627,15 @@
       }
      }
     ]
+   }
+  ],
+  "2026-12-10": [
+   {
+    "lease": "bringelson",
+    "locations": [],
+    "hauls": {
+     "timbro-01": 555
+    }
    }
   ]
  }
